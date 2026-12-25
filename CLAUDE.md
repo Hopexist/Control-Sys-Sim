@@ -28,7 +28,7 @@ Vite allows one preview server per project. Stop a running `npm run preview` bef
 ## Conventions that are easy to break
 
 - Polynomials are coefficient arrays in **descending** powers: `[1, 3, 2]` is s² + 3s + 2.
-- PID is parallel form, `Kp + Ki/s + Kd·s/(Tf·s + 1)` with `Tf = Kd/(Kp·N)` and N = 10. Textbook rules use Kp, Ti, Td; convert with `fromStandard`.
+- PID is parallel form, `Kp + Ki/s + Kd·s/(Tf·s + 1)` with `Tf = Kd/(Kp·N)`. N is the state key `filter`. The tuning rules assume `FILTER_N` = 10. Textbook rules use Kp, Ti, Td; convert with `fromStandard`.
 - Dead time is exact in simulation, margins and sensitivity. It is a Padé approximation in closed-loop poles, root locus and state space, and the UI must say so where it shows.
 - `NaN` means "never happened" (such as settling time) and prints as a dash. `Infinity` means "no limit".
 - Plants must be strictly proper. `readPlant` returns a message for the user instead of throwing.

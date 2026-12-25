@@ -4,7 +4,7 @@ import '@fontsource/stix-two-text/400.css';
 import '@fontsource/stix-two-text/400-italic.css';
 import './style.css';
 import { type TF } from './engine/tf';
-import { DEFAULTS, PRESETS, type State, Store, decodeState, encodeState, readPlant } from './state';
+import { FILTER_N, DEFAULTS, PRESETS, type State, Store, decodeState, encodeState, readPlant } from './state';
 import { Diagram } from './ui/diagram';
 import { h } from './ui/dom';
 import { entry, select } from './ui/fields';
@@ -76,7 +76,7 @@ nameTheme();
 const preset = select(store, 'preset', 'Plant', [...PRESETS.map((p): [string, string] => [p.id, p.name]), ['custom', 'Custom']], (id) => {
   const p = PRESETS.find((x) => x.id === id);
   if (!p) return store.set({ preset: 'custom' });
-  store.set({ preset: id, num: p.num, den: p.den, delay: p.delay, kp: p.pid[0], ki: p.pid[1], kd: p.pid[2], tend: 0, maxU: 0 });
+  store.set({ preset: id, num: p.num, den: p.den, delay: p.delay, kp: p.pid[0], ki: p.pid[1], kd: p.pid[2], filter: FILTER_N, tend: 0, maxU: 0 });
 });
 const num = entry({ label: 'Numerator', name: 'Plant numerator', formula: true, get: (s) => s.num, set: (v) => store.set({ num: v, preset: 'custom' }) });
 const den = entry({ label: 'Denominator', name: 'Plant denominator', formula: true, get: (s) => s.den, set: (v) => store.set({ den: v, preset: 'custom' }) });

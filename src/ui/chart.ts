@@ -9,6 +9,8 @@ export interface Series {
   t: ArrayLike<number>;
   y: ArrayLike<number>;
   dash?: string;
+  /** Draw a fine line, for a background trace. */
+  thin?: boolean;
 }
 
 export interface ChartData {
@@ -190,7 +192,7 @@ export class LineChart {
       marks.append(svg('path', { class: 'band', d: `M${up.join('L')}L${down.join('L')}Z`, style: `fill:var(${pen})` }));
     }
     for (const s of d.series) {
-      marks.append(svg('path', { class: 'trace', d: trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
+      marks.append(svg('path', { class: s.thin ? 'trace thin' : 'trace', d: trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
     }
     for (const s of d.spans ?? []) {
       const [px, a, b] = [x(s.t), y(s.y0), y(s.y1)];

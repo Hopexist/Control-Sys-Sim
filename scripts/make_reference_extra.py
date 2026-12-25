@@ -7,6 +7,7 @@ import pathlib
 
 import control as ct
 import numpy as np
+from scipy import signal
 from scipy.optimize import brentq
 
 here = pathlib.Path(__file__).parent.parent / "tests/unit"
@@ -36,6 +37,25 @@ for name, r in loops.items():
         "phase": [float(np.degrees(np.angle(f(x)))) for x in w],
         "bandwidth": brentq(t, g[::20][k[-1]], g[::20][k[-1] + 1]),
     }
+
+# Measurement noise held for h seconds. Trajectories by exact discretization; RMS by integrating the spectrum.
+out["noise"] = {}
+h = 0.05
+values = np.random.default_rng(4).normal(size=200)
+for name, r in loops.items():
+    c, g = controller(*r["pid"]), ct.tf(r["num"], r["den"])
+    L = r["delay"]
+    w = np.linspace(1e-4, 2 * np.pi / h * 60, 1200001)
+    lag = np.exp(-1j * w * L)
+    cs = -c(1j * w) / (1 + c(1j * w) * g(1j * w) * lag)
+    phi = h * np.sinc(w * h / 2 / np.pi) ** 2
+    out["noise"][name] = {"rms": float(np.sqrt(np.trapezoid(abs(cs) ** 2 * phi, w) / np.pi))}
+    if L == 0:
+        tu, ty = ct.minreal(-c / (1 + c * g), verbose=False), ct.minreal(-c * g / (1 + c * g), verbose=False)
+        sim = lambda s: signal.dlsim(
+            signal.cont2discrete((s.num[0][0], s.den[0][0]), h, "zoh"), values)[1][:, 0].tolist()
+        out["noise"][name] |= {"u": sim(tu), "y": sim(ty)}
+out["noise_input"] = {"h": h, "values": values.tolist()}
 
 (here / "reference-extra.json").write_text(json.dumps(out, indent=1) + "\n")
 print("wrote", list(out))

@@ -1,7 +1,7 @@
 import { type TF, plantProblem, tf } from './engine/tf';
 import { parsePoly } from './engine/poly';
 
-/** Derivative filter ratio used throughout the interface. */
+/** Derivative filter setting that the tuning rules assume. */
 export const FILTER_N = 10;
 
 export interface Preset {
@@ -61,6 +61,11 @@ export const DEFAULTS = {
   maxU: 0,
   /** Plant uncertainty in percent for the robustness test. */
   spread: 20,
+  /** Derivative filter N: larger filters less. */
+  filter: FILTER_N,
+  /** Standard deviation of the measurement noise, in percent of the setpoint. */
+  noise: 0,
+  seed: 1,
   /** Classical rule shown beside Ziegler–Nichols. */
   second: 'simc' as 'tl' | 'cc' | 'simc',
 };
@@ -80,8 +85,10 @@ const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
   goal: ['both', 'setpoint', 'disturbance'],
 };
 /** Values that must be positive for the calculations to make sense. */
-const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs']);
-const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread']);
+const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs', 'filter']);
+const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread', 'noise', 'seed']);
+/** Largest accepted values, where the general limit would be too loose. */
+export const MAX: Partial<Record<keyof State, number>> = { spread: 90, filter: 1000, noise: 100 };
 
 export function encodeState(s: State): string {
   const p = new URLSearchParams();
@@ -100,8 +107,8 @@ export function decodeState(hash: string): State {
     if (v === null) continue;
     if (typeof def === 'number') {
       const n = Number(v);
-      const ok = v.trim() !== '' && Number.isFinite(n) && Math.abs(n) <= 1e6
-        && !(POSITIVE.has(key) && n <= 0) && !(NON_NEGATIVE.has(key) && n < 0) && !(key === 'spread' && n > 90);
+      const ok = v.trim() !== '' && Number.isFinite(n) && Math.abs(n) <= (MAX[key as keyof State] ?? 1e6)
+        && !(POSITIVE.has(key) && n <= 0) && !(NON_NEGATIVE.has(key) && n < 0);
       if (ok) s[key] = n;
     } else if (typeof def === 'boolean') s[key] = v === 'true';
     else if (!CHOICES[key as keyof State] || CHOICES[key as keyof State]!.includes(v)) s[key] = v.slice(0, 400);

@@ -1,4 +1,4 @@
-import { type State, type Store } from '../state';
+import { MAX, type State, type Store } from '../state';
 import { h } from './dom';
 
 export interface Field {
@@ -23,8 +23,6 @@ interface SliderOptions {
   unit?: string;
   hint?: string;
   signed?: boolean;
-  /** Largest value the number box accepts. */
-  cap?: number;
 }
 
 /** Slider with a number box. The box accepts values beyond the slider's ends. */
@@ -53,7 +51,7 @@ export function slider(store: Store, o: SliderOptions): Field {
   range.addEventListener('input', () => store.set({ [o.key]: sign * toValue(Number(range.value)) }));
   const accept = () => {
     const v = box.valueAsNumber;
-    const ok = Number.isFinite(v) && Math.abs(v) <= (o.cap ?? 1e6) && (o.signed || (o.zero ? v >= 0 : v > 0));
+    const ok = Number.isFinite(v) && Math.abs(v) <= (MAX[o.key] ?? 1e6) && (o.signed || (o.zero ? v >= 0 : v > 0));
     box.setAttribute('aria-invalid', String(!ok));
     if (ok) store.set({ [o.key]: v });
   };
@@ -73,7 +71,9 @@ export function slider(store: Store, o: SliderOptions): Field {
       range.value = String(toPos(v));
       range.style.setProperty('--fill', `${(Number(range.value) / STEPS) * 100}%`);
       range.setAttribute('aria-valuetext', `${v}${o.unit ? ` ${o.unit}` : ''}`);
-      if (document.activeElement !== box) box.value = String(v);
+      // Leave a focused box alone while its text is unfinished or already says the same.
+      const editing = document.activeElement === box && (box.getAttribute('aria-invalid') === 'true' || box.valueAsNumber === v);
+      if (!editing) box.value = String(v);
     },
   };
 }

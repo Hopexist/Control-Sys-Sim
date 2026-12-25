@@ -1,7 +1,7 @@
 import { type Candidate, type CompareRequest, type CompareResult, type MethodId, type Scores } from '../engine/compare';
 import { describeVariation } from '../engine/robust';
 import { type TF } from '../engine/tf';
-import { type State, type Store } from '../state';
+import { FILTER_N, type State, type Store } from '../state';
 import { LineChart, dataTable, penKey } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { segmented, select, slider } from '../ui/fields';
@@ -30,7 +30,7 @@ export function compareView(store: Store): View {
     slider(store, { key: 'maxU', label: 'Control limit', name: 'Largest control signal, zero for automatic', hint: '0 is automatic', min: 0.1, max: 1000, log: true, zero: true }),
   ];
   const budget = h('p', { class: 'note-text' });
-  const spread = slider(store, { key: 'spread', label: 'Plant uncertainty', name: 'Plant uncertainty in percent', hint: 'Robustness test', min: 0, max: 50, zero: true, cap: 90, unit: '%' });
+  const spread = slider(store, { key: 'spread', label: 'Plant uncertainty', name: 'Plant uncertainty in percent', hint: 'Robustness test', min: 0, max: 50, zero: true, unit: '%' });
   const second = select(store, 'second', 'Second rule', [['simc', 'SIMC'], ['cc', 'Cohen–Coon'], ['tl', 'Tyreus–Luyben']]);
   const about = h('p', { class: 'note-text' });
   fields.push(spread, second);
@@ -220,7 +220,7 @@ function scoreTable(r: CompareResult, q: CompareRequest, store: Store): HTMLElem
         : h('button', {
           type: 'button', 'aria-label': `Use ${meta(c.id).name} gains in the PID tool`,
           onclick: () => store.set({
-            tab: 'pid', kp: Number(c.pid.kp.toPrecision(3)), ki: Number(c.pid.ki.toPrecision(3)), kd: Number(c.pid.kd.toPrecision(3)),
+            tab: 'pid', filter: FILTER_N, kp: Number(c.pid.kp.toPrecision(3)), ki: Number(c.pid.ki.toPrecision(3)), kd: Number(c.pid.kd.toPrecision(3)),
           }),
         }, 'Use gains'))))));
 }

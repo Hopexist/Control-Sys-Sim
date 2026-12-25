@@ -63,5 +63,8 @@ export class Diagram {
         h('div', { class: 'return' }, feedback, s.tab === 'ss' && !s.est ? h('span', { class: 'state-name' }, v('x')) : null)),
       wire('stub'), signal('y'),
     );
+    // Shrink the blocks before resorting to a scroll bar.
+    this.el.classList.remove('tight');
+    this.el.classList.toggle('tight', this.el.scrollWidth > this.el.clientWidth);
   }
 }

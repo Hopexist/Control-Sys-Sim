@@ -4,7 +4,7 @@ Design a feedback loop in the browser and see its step response as you change it
 
 | Tool | What it does |
 |---|---|
-| **PID** | Tune gains with sliders. Shows the output, the control signal, stability margins, load disturbances, actuator limits and anti-windup. |
+| **PID** | Tune gains with sliders. Shows the output, the control signal, stability margins, load disturbances, actuator limits, anti-windup and measurement noise. |
 | **State space** | Place poles or solve LQR for a transfer function, an inverted pendulum or your own matrices, with an optional state estimator. |
 | **Root locus** | Drag a closed-loop pole to set the gain. Lists asymptotes, breakaway points and axis crossings. |
 | **Frequency** | Bode and Nyquist plots with the margins marked, bandwidth, delay margin and a Nyquist count of unstable poles. |

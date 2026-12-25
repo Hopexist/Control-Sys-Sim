@@ -21,12 +21,18 @@ export interface LoopOptions {
   /** Smallest number of time steps. More are used when the dynamics need it. */
   minSteps?: number;
   maxSteps?: number;
+  /** Measurement noise: one value per interval of `every` seconds, held in between. */
+  noise?: { every: number; values: ArrayLike<number> };
 }
 
 export interface LoopResult {
   t: Float64Array;
   y: Float64Array;
   u: Float64Array;
+  /** Control just before each sample. Noise makes `u` jump there; without noise the two are equal. */
+  uBefore: Float64Array;
+  /** Output with the measurement noise on it. */
+  measured: Float64Array;
   /** The response grew past any useful range and the run stopped early. */
   diverged: boolean;
   /** The step limit was too coarse for the fastest dynamics. */
@@ -72,6 +78,8 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   const wanted = Math.max(o.minSteps ?? 1500, Math.ceil((duration * fastest) / 0.4));
   const coarse = wanted > maxSteps;
   let dt = duration / Math.min(wanted, maxSteps);
+  // Put the noise jumps on step boundaries.
+  if (o.noise && L === 0 && o.noise.every > dt) dt = o.noise.every / Math.ceil(o.noise.every / dt - 1e-9);
   let m = 0;
   if (L > 0) {
     m = Math.max(1, Math.ceil(L / dt - 1e-9));
@@ -82,12 +90,17 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   // Back-calculation time constant for anti-windup.
   const tt = pid.ki !== 0 ? Math.max(Math.abs(pid.kp / pid.ki) / 2, 2 * dt) : 1;
 
+  const hold = o.noise ? Math.max(1, Math.round(o.noise.every / dt)) : 1;
+  const noiseAt = (k: number) => (o.noise ? (o.noise.values[Math.floor(k / hold)] ?? 0) : 0);
+
   const { n, a, c } = companion(plant);
   const N = n + 2; // plant states, integral term, derivative filter state
   const x = new Float64Array(N);
   const t = new Float64Array(steps + 1);
   const y = new Float64Array(steps + 1);
   const u = new Float64Array(steps + 1);
+  // Control at the end of each step, before the noise jumps. Differs from u only with noise.
+  const uEnd = o.noise ? new Float64Array(steps + 1) : u;
   const kDist = Number.isFinite(distAt) ? Math.round(distAt / dt) : Infinity;
 
   const out = (s: Float64Array) => {
@@ -100,7 +113,7 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   const clamp = (v: number) => (v < uMin ? uMin : v > uMax ? uMax : v);
 
   const deriv = (s: Float64Array, delayed: number, d: number, dx: Float64Array) => {
-    const yy = out(s);
+    const yy = out(s) + e;
     const ur = raw(s, yy);
     const us = clamp(ur);
     let acc = (m > 0 ? delayed : us) + d;
@@ -116,14 +129,17 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   const k3 = new Float64Array(N);
   const k4 = new Float64Array(N);
   const tmp = new Float64Array(N);
+  const measured = o.noise ? new Float64Array(steps + 1) : y;
   let diverged = false;
   let used = steps;
-  u[0] = clamp(raw(x, 0));
+  let e = noiseAt(0); // noise during the current step
+  u[0] = clamp(raw(x, e));
+  measured[0] = e;
   for (let k = 0; k < steps; k++) {
     const j = k - m;
     // The controller output jumps at t = 0, so a step that ends there sees zero.
     const w0 = m > 0 && j >= 0 ? u[j] : 0;
-    const w1 = m > 0 && j >= 0 ? u[j + 1] : 0;
+    const w1 = m > 0 && j >= 0 ? uEnd[j + 1] : 0;
     const wm = (w0 + w1) / 2;
     const d = k >= kDist + m ? dist : 0;
     deriv(x, w0, d, k1);
@@ -137,7 +153,10 @@ export function simulateLoop(o: LoopOptions): LoopResult {
     const yy = out(x);
     t[k + 1] = (k + 1) * dt;
     y[k + 1] = yy;
-    u[k + 1] = clamp(raw(x, yy));
+    uEnd[k + 1] = clamp(raw(x, yy + e));
+    e = noiseAt(k + 1);
+    u[k + 1] = clamp(raw(x, yy + e));
+    measured[k + 1] = yy + e;
     if (!(Math.abs(yy) < DIVERGED * Math.max(1, Math.abs(step)))) {
       diverged = true;
       used = Number.isFinite(yy) ? k + 1 : k;
@@ -145,7 +164,7 @@ export function simulateLoop(o: LoopOptions): LoopResult {
     }
   }
   return {
-    t: t.subarray(0, used + 1), y: y.subarray(0, used + 1), u: u.subarray(0, used + 1), diverged, coarse,
+    t: t.subarray(0, used + 1), y: y.subarray(0, used + 1), u: u.subarray(0, used + 1), uBefore: uEnd.subarray(0, used + 1), measured: measured.subarray(0, used + 1), diverged, coarse,
   };
 }
 

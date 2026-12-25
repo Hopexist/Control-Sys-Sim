@@ -1,4 +1,5 @@
-import { type LoopResult, autoDuration, simulateLoop, stepMetrics } from '../engine/simulate';
+import { measurementNoise, rmsDifference } from '../engine/noise';
+import { type LoopOptions, type LoopResult, autoDuration, simulateLoop, stepMetrics } from '../engine/simulate';
 import { type PID, type TF, actionSign, closedLoopPoles, isStable, margins, maxRe, pidTF, series } from '../engine/tf';
 import { scoringDisturbance, zieglerNicholsReaction, zieglerNicholsUltimate } from '../engine/tuning';
 import { FILTER_N, type State, type Store } from '../state';
@@ -9,7 +10,7 @@ import { gainSliders } from '../ui/gains';
 import { DIVERGE_CLIP, readout, setVerdict, stepRows } from '../ui/readout';
 import { type View } from './view';
 
-export const pidOf = (s: State): PID => ({ kp: s.kp, ki: s.ki, kd: s.kd, n: FILTER_N });
+export const pidOf = (s: State): PID => ({ kp: s.kp, ki: s.ki, kd: s.kd, n: s.filter });
 
 /** Say in words how a stable loop behaves. */
 export function describe(ms: number, settling: number, overshoot: number): { tone: 'good' | 'warn'; text: string } {
@@ -20,7 +21,10 @@ export function describe(ms: number, settling: number, overshoot: number): { ton
 }
 
 export function pidView(store: Store): View {
-  const fields = gainSliders(store);
+  const fields = [...gainSliders(store),
+    slider(store, { key: 'filter', label: 'Derivative filter N', name: 'Derivative filter N', hint: 'Lower filters more', min: 1, max: 100, log: true })];
+  const noise = slider(store, { key: 'noise', label: 'Measurement noise', name: 'Measurement noise in percent of the setpoint', hint: 'Of the setpoint', min: 0, max: 10, zero: true, unit: '%' });
+  const reseed = h('button', { type: 'button', onclick: () => store.set({ seed: (store.state.seed % 9999) + 1 }) }, 'Try other noise');
   const options = [
     toggle(store, 'load', 'Add a load disturbance halfway'),
     toggle(store, 'dom', 'Derivative acts on the measurement', 'Avoids a spike when the setpoint steps'),
@@ -38,7 +42,7 @@ export function pidView(store: Store): View {
     onclick: () => {
       if (!plant) return;
       const r = rule(plant);
-      if (r.ok) store.set({ kp: round(r.pid.kp), ki: round(r.pid.ki), kd: round(r.pid.kd) });
+      if (r.ok) store.set({ kp: round(r.pid.kp), ki: round(r.pid.ki), kd: round(r.pid.kd), filter: FILTER_N });
     },
   }, 'Use Ziegler–Nichols gains');
   const rule = (g: TF) => {
@@ -49,15 +53,16 @@ export function pidView(store: Store): View {
 
   const controls = h('div', { class: 'controls' },
     h('h2', {}, 'PID gains'), ...fields.map((f) => f.el), zn, znNote,
-    h('h2', {}, 'Conditions'), ...options.map((f) => f.el), limits, tend.el);
+    h('h2', {}, 'Conditions'), ...options.map((f) => f.el), limits, noise.el, h('div', { class: 'noise-more' }, reseed, h('p', { class: 'note-text' }, 'The step figures leave the noise out. Lower the derivative filter N to calm the control signal.')), tend.el);
 
   const yChart = new LineChart('Step response', '', 'tall');
   const uChart = new LineChart('Control signal', '', 'short');
   const status = h('div', { class: 'status' });
   const info = h('div', { class: 'readouts' });
   let run: LoopResult | null = null;
+  let measured: Float64Array | null = null;
   let tMax = 1;
-  const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }, { name: 'Control u', t: run.t, y: run.u }] : []), () => tMax);
+  const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }, ...(measured ? [{ name: 'Measured', t: run.t, y: measured }] : []), { name: 'Control u', t: run.t, y: run.u }] : []), () => tMax);
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), uChart.el, info, table);
   let lastPlant = '';
 
@@ -66,8 +71,9 @@ export function pidView(store: Store): View {
     plots,
     update(s, g) {
       plant = g;
-      [...fields, ...options, umax, aw, tend].forEach((f) => f.sync(s));
+      [...fields, ...options, umax, aw, noise, tend].forEach((f) => f.sync(s));
       limits.hidden = !s.limit;
+      reseed.parentElement!.hidden = s.noise === 0;
       const sig = JSON.stringify(g);
       if (sig !== lastPlant) {
         lastPlant = sig;
@@ -84,11 +90,16 @@ export function pidView(store: Store): View {
       const withLoad = s.load && stable;
       tMax = withLoad ? 2 * T : T;
       const load = scoringDisturbance(g);
-      run = simulateLoop({
+      const setup: LoopOptions = {
         plant: g, pid, duration: tMax, disturbance: withLoad ? load : 0, disturbanceAt: withLoad ? T : Infinity,
         derivativeOnMeasurement: s.dom, antiWindup: s.aw, ...(s.limit ? { uMin: -s.umax, uMax: s.umax } : {}),
-      });
-      const m = stepMetrics(run.t, run.y, 1, T);
+      };
+      // The step figures describe the design, so they come from a run without noise.
+      const clean = simulateLoop(setup);
+      const n = s.noise > 0 ? measurementNoise(g, tMax, s.noise / 100, s.seed) : null;
+      run = n ? simulateLoop({ ...setup, noise: n }) : clean;
+      measured = n ? run.measured : null;
+      const m = stepMetrics(clean.t, clean.y, 1, T);
       const events = withLoad ? [{ t: T, label: `Load of ${fmt(load)}` }] : [];
       const mg = margins(loop);
       const off = pid.kp === 0 && pid.ki === 0 && pid.kd === 0;
@@ -106,13 +117,19 @@ export function pidView(store: Store): View {
       setVerdict(status, d.tone, d.text);
 
       yChart.update({
-        series: [{ id: 'y', label: 'Output', pen: '--pen-mine', t: run.t, y: run.y }], tMax,
+        series: [
+          ...(measured ? [{ id: 'm', label: 'Measured', pen: '--muted', t: run.t, y: measured, thin: true }] : []),
+          { id: 'y', label: 'Output', pen: '--pen-mine', t: run.t, y: run.y },
+        ], tMax,
         refs: [{ y: 1, label: 'Setpoint 1' }], events, clip: stable && !run.diverged ? undefined : DIVERGE_CLIP,
         summary: `Step response over ${fmt(tMax)} seconds. ${d.text}`,
       });
-      const u0 = Math.max(1, Math.abs(run.u[0]));
+      const u0 = Math.max(1, Math.abs(clean.u[0]));
       uChart.update({
-        series: [{ id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }], tMax,
+        series: n ? [
+          { id: 'n', label: 'With noise', pen: '--muted', t: run.t, y: run.u, thin: true },
+          { id: 'u', label: 'Without noise', pen: '--pen-mine', t: clean.t, y: clean.u },
+        ] : [{ id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }], tMax,
         refs: s.limit ? [{ y: s.umax, label: `Limit ${fmt(s.umax)}` }, { y: -s.umax, label: `Limit −${fmt(s.umax)}` }] : [],
         events: withLoad ? [{ t: T, label: '' }] : [], clip: stable && !run.diverged ? undefined : [-5 * u0, 5 * u0],
         summary: `Control signal, starting at ${fmt(run.u[0])}.`,
@@ -124,6 +141,7 @@ export function pidView(store: Store): View {
           ['Phase margin', stable ? withUnit(mg.phaseMargin, '°') : '–', 'Extra phase lag the loop can take'],
           ['Sensitivity peak', stable ? fmt(mg.ms) : '–', 'Below 2 is robust'],
           ['Peak control', fmt(run.u.reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 'Largest control signal in the plot'],
+          ...(n && stable ? [['Shake from noise', fmt(rmsDifference(run, clean)), 'Typical size (RMS) of the noise in the control signal'] as [string, string, string]] : []),
         ])),
       );
       table.dispatchEvent(new Event('refresh'));

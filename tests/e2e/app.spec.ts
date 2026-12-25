@@ -121,7 +121,7 @@ test('keyboard moves between tools and along the plot', async ({ page }) => {
 });
 
 test('nothing overflows the page in any tool', async ({ page }) => {
-  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true']) {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
     await page.goto('/');
     await page.goto(`/${hash}`);
     await expect(verdict(page)).toBeVisible();
@@ -157,4 +157,22 @@ test('compare: swaps the second rule', async ({ page }) => {
   await expect(table.getByRole('columnheader', { name: 'Cohen–Coon' })).toBeVisible({ timeout: 15000 });
   await page.getByLabel('Plant', { exact: true }).selectOption('motor');
   await expect(table).toContainText('the plant integrates', { timeout: 15000 });
+});
+
+test('pid: noise repeats, and a lower filter setting calms the control signal', async ({ page }) => {
+  await page.goto('/#noise=2');
+  const shake = page.locator('dl div', { hasText: 'Shake from noise' }).locator('dd');
+  const read = async () => Number(await shake.textContent());
+  const first = await read();
+  expect(first).toBeGreaterThan(0);
+  await page.reload();
+  expect(await read()).toBe(first);
+  await page.getByRole('button', { name: 'Try other noise' }).click();
+  await expect(shake).not.toHaveText(String(first));
+  await page.getByRole('spinbutton', { name: 'Derivative filter N' }).fill('2');
+  await expect.poll(read).toBeLessThan(first / 2);
+  await page.getByLabel('Plant', { exact: true }).selectOption('reactor');
+  await expect(page.getByRole('spinbutton', { name: 'Derivative filter N' })).toHaveValue('10');
+  await page.getByRole('spinbutton', { name: /Measurement noise/ }).fill('0');
+  await expect(shake).toHaveCount(0);
 });

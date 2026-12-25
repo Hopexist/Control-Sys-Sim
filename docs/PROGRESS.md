@@ -11,8 +11,8 @@
 | 1 | Frequency response | Done |
 | 2 | Robustness spread in Compare tuning | Done |
 | 3 | Cohen–Coon and SIMC rules | Done |
-| 4 | Measurement noise and filter | In progress |
-| 5 | Lead–lag in root locus | |
+| 4 | Measurement noise and filter | Done |
+| 5 | Lead–lag in root locus | In progress |
 | 6 | Discrete-time PID | |
 | 7 | Fit a model to step data | |
 | 8 | Explanations and worked examples | |
@@ -24,6 +24,7 @@
 2. **Robustness spread.** For each method, the plant is varied over a fixed grid of gain, time constants and dead time, each at −20 %, nominal and +20 %. A plot per method shows all responses. A table gives the worst score, worst overshoot, and how many variants go unstable. The variants are the same for every method.
 3. **Cohen–Coon and SIMC.** The reader picks one second rule to show beside Ziegler–Nichols: SIMC, Cohen–Coon or Tyreus–Luyben. Each gives a reason when it does not apply. The formulas match the published ones.
 4. **Measurement noise.** The PID tool can add seeded noise to the measurement, with a set size. The same settings always give the same trace. The derivative filter N is adjustable. The readouts say how much the noise shakes the control signal, and that number matches theory.
+5. **Lead–lag compensator.** The root-locus tool offers a compensator with one zero and one pole that can be dragged on the plot or set by sliders. It says whether the result is lead or lag, and how much phase it adds. The locus matches python-control.
 
 ## Decisions
 
@@ -33,3 +34,5 @@
 - The robustness test counts all 9 or 27 combinations of low, nominal and high, not random samples, so the result repeats and the worst corner is always included.
 - Six pens cannot pass the colour-blind check together, and six curves crowd the chart. So the second rule is a choice, with SIMC as the default because it is the most robust of the three. The optimizer still starts from all of them.
 - SIMC declines plants with left half-plane zeros. Skogestad's cancellation rules for those need judgement, and guessing would misstate the rule.
+- Noise is a held random value, 50 per plant time scale, so the same seed gives the same disturbance whatever the gains are. The step figures come from a run without noise, because a settling time in noise means nothing.
+- The noise readout is integrated between the jumps. Sampling just after each jump read 15 % too high against the spectrum.
