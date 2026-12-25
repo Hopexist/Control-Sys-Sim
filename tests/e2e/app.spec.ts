@@ -1,0 +1,129 @@
+import { type Page, expect, test } from '@playwright/test';
+
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+});
+test.afterEach(() => expect(errors).toEqual([]));
+
+const verdict = (page: Page) => page.locator('.verdict');
+const tab = (page: Page, name: string) => page.getByRole('tab', { name });
+
+test('PID: changing gains changes the response and the verdict', async ({ page }) => {
+  await page.goto('/');
+  await expect(verdict(page)).toContainText('Stable. Settles in');
+  const trace = page.locator('.trace').first();
+  const before = await trace.getAttribute('d');
+  await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('60');
+  await expect(verdict(page)).toContainText('Unstable');
+  expect(await trace.getAttribute('d')).not.toBe(before);
+  await page.getByRole('button', { name: 'Use Ziegler–Nichols gains' }).click();
+  await expect(verdict(page)).toContainText('Stable');
+  await expect(page.getByRole('spinbutton', { name: 'Proportional gain' })).toHaveValue('4.8');
+});
+
+test('PID: a bad plant is explained and the last good one stays', async ({ page }) => {
+  await page.goto('/');
+  const den = page.getByRole('textbox', { name: 'Plant denominator' });
+  await den.fill('(s+1');
+  await expect(page.getByText('A bracket is not closed.')).toBeVisible();
+  await expect(page.locator('.trace').first()).toBeVisible();
+  await den.fill('s^2+0.4s+1');
+  await expect(den).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Plant', { exact: true })).toHaveValue('custom');
+});
+
+test('every preset starts stable in the PID tool', async ({ page }) => {
+  await page.goto('/');
+  const preset = page.getByLabel('Plant', { exact: true });
+  for (const id of ['lags', 'motor', 'heater', 'spring', 'boiler', 'reactor']) {
+    await preset.selectOption(id);
+    await expect(page).toHaveURL(id === 'lags' ? /\/$/ : new RegExp(`preset=${id}`));
+    await expect(verdict(page), id).toContainText('Stable. Settles');
+  }
+});
+
+test('state space: places poles, runs LQR, estimates, and reports bad matrices', async ({ page }) => {
+  await page.goto('/#tab=ss');
+  await expect(verdict(page)).toContainText('Settles in');
+  await page.getByLabel('Model').selectOption('pendulum');
+  await expect(page.getByRole('textbox', { name: 'Matrix A' })).toHaveValue(/45\.7333/);
+  await expect(verdict(page)).toContainText('Settles in');
+  await page.getByRole('radio', { name: 'LQR' }).check();
+  await expect(verdict(page)).toContainText('Settles in');
+  await page.getByText('Estimate the states').click();
+  await expect(page.locator('.legend').getByText('Estimated output')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Matrix B' }).fill('1\n2');
+  await expect(page.getByText('B must have 4 rows and 1 column.')).toBeVisible();
+});
+
+test('root locus: slider and dragging both set the gain', async ({ page, isMobile }) => {
+  await page.goto('/#tab=locus');
+  await expect(page.getByText('±1.73j at K = 8')).toBeVisible();
+  const k = page.getByRole('spinbutton', { name: 'Loop gain' });
+  await k.fill('9');
+  await expect(verdict(page)).toContainText('Unstable');
+  if (isMobile) return;
+  const box = (await page.locator('.splane').boundingBox())!;
+  const pole = (await page.locator('.grab').last().boundingBox())!;
+  await page.mouse.move(pole.x + pole.width / 2, pole.y + pole.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.4, { steps: 8 });
+  await page.mouse.up();
+  await expect(verdict(page)).toContainText('Stable');
+  expect(Number(await k.inputValue())).toBeLessThan(8);
+});
+
+test('compare: optimizes, scores, and hands gains to the PID tool', async ({ page }) => {
+  await page.goto('/#tab=compare');
+  await expect(verdict(page)).toContainText('Optimization cuts ITAE', { timeout: 30000 });
+  await expect(page.locator('.scores tbody tr').first().locator('td')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Use Optimized gains in the PID tool' }).click();
+  await expect(tab(page, 'PID')).toHaveAttribute('aria-selected', 'true');
+  await expect(verdict(page)).toContainText('Stable. Settles');
+});
+
+test('compare: says why Ziegler–Nichols has no answer', async ({ page }) => {
+  await page.goto('/#tab=compare');
+  await page.getByLabel('Plant', { exact: true }).selectOption('spring');
+  await expect(verdict(page)).toContainText('Ziegler–Nichols gives no answer', { timeout: 30000 });
+});
+
+test('a shared link restores the design, and junk in it is ignored', async ({ page }) => {
+  await page.goto('/#preset=custom&num=3&den=s%5E2%2B2s%2B3&kp=1.25&zeta=-4&tab=nope');
+  await expect(page.getByRole('spinbutton', { name: 'Proportional gain' })).toHaveValue('1.25');
+  await expect(page.getByRole('textbox', { name: 'Plant denominator' })).toHaveValue('s^2+2s+3');
+  await expect(tab(page, 'PID')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('keyboard moves between tools and along the plot', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'PID').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(tab(page, 'State space')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(verdict(page)).toContainText('Stable');
+  await page.locator('.chart svg[tabindex]').first().focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.locator('.tip').first()).toContainText('3 s');
+});
+
+test('nothing overflows the page in any tool', async ({ page }) => {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true']) {
+    await page.goto('/');
+    await page.goto(`/${hash}`);
+    await expect(verdict(page)).toBeVisible();
+    await expect(page.locator('[aria-busy]')).toHaveCount(0, { timeout: 30000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), hash).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the theme choice survives a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('button', { name: 'Light theme' })).toBeVisible();
+});

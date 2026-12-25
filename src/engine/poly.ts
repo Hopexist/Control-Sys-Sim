@@ -104,6 +104,7 @@ export function roots(input: Poly): Complex[] {
   const rho = Math.pow(Math.abs(p[n] / p[0]), 1 / n);
   const q = p.map((c, i) => (c / p[0]) * Math.pow(rho, -i));
   const dq = polyDeriv(q);
+  const absQ = q.map(Math.abs);
   const bound = 1 + Math.max(...q.slice(1).map(Math.abs));
   const start = Math.min(bound, 2);
   const z = Array.from({ length: n }, (_, k) => {
@@ -115,7 +116,8 @@ export function roots(input: Poly): Complex[] {
     let move = 0;
     for (let i = 0; i < n; i++) {
       const f = polyValC(q, z[i]);
-      if (f.re === 0 && f.im === 0) continue;
+      // At rounding level further steps are noise. Repeated roots stop here.
+      if (cabs(f) <= 2e-16 * polyVal(absQ, cabs(z[i]))) continue;
       const d = polyValC(dq, z[i]);
       const w = cabs(d) === 0 ? cx(1e-3, 1e-3) : cdiv(f, d);
       let sum = cx(0);
@@ -136,12 +138,17 @@ export function roots(input: Poly): Complex[] {
 }
 
 function collapseClusters(q: Poly, z: Complex[]) {
+  // Higher multiplicity spreads a ring wider, so try wide rings first.
+  for (const radius of [0.12, 0.02, 0.003]) collapseWithin(q, z, radius);
+}
+
+function collapseWithin(q: Poly, z: Complex[], radius: number) {
   const used = new Array<boolean>(z.length).fill(false);
   for (let i = 0; i < z.length; i++) {
     if (used[i]) continue;
     const near = z
       .map((r, j) => ({ j, d: cabs(csub(r, z[i])) }))
-      .filter((o) => !used[o.j] && o.d < 0.02 * Math.max(cabs(z[i]), 1e-9));
+      .filter((o) => !used[o.j] && o.d < radius * Math.max(cabs(z[i]), 1e-9));
     if (near.length < 2) continue;
     const c = near.reduce((acc, o) => cadd(acc, z[o.j]), cx(0));
     const centre = cx(c.re / near.length, c.im / near.length);
@@ -155,7 +162,7 @@ function collapseClusters(q: Poly, z: Complex[]) {
       const slope = polyValC(d1, centre);
       if (cabs(slope) === 0) break;
       const step = cdiv(polyValC(d, centre), slope);
-      if (cabs(step) > 0.02 * cabs(centre)) break;
+      if (cabs(step) > radius * cabs(centre)) break;
       centre.re -= step.re;
       centre.im -= step.im;
     }

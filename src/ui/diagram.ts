@@ -1,0 +1,67 @@
+import { type TF } from '../engine/tf';
+import { type State } from '../state';
+import { penKey } from './chart';
+import { fmt, h, svg } from './dom';
+import { tfNode, v } from './math';
+import { METHODS } from './methods';
+
+const wire = (cls = '') => h('span', { class: `wire ${cls}`, 'aria-hidden': 'true' }, svg('svg', { viewBox: '0 0 8 10' }, svg('path', { d: 'M0 0L8 5L0 10Z' })));
+const signal = (name: string) => h('span', { class: 'signal' }, v(name));
+const block = (title: string, ...body: (Node | string | null)[]) => h('div', { class: 'block' }, h('span', { class: 'block-name' }, title), h('div', { class: 'block-body' }, ...body.filter((b) => b !== null)));
+
+/** The PID law with its numbers, leaving out terms that are zero. */
+function pidLaw(s: State): HTMLElement {
+  const el = h('span', { class: 'math' });
+  let first = true;
+  const add = (value: number, tail: (Node | string)[]) => {
+    if (value === 0) return;
+    el.append(first ? (value < 0 ? '−' : '') : value < 0 ? ' − ' : ' + ', fmt(Math.abs(value)), ...tail);
+    first = false;
+  };
+  add(s.kp, []);
+  add(s.ki, ['/', h('i', {}, 's')]);
+  add(s.kd, [h('i', {}, 's')]);
+  if (first) el.append('0');
+  return el;
+}
+
+/** Live block diagram of the loop that the current tool works on. */
+export class Diagram {
+  readonly el = h('section', { class: 'loop', 'aria-label': 'Block diagram of the loop' });
+
+  update(s: State, plant: TF) {
+    const g = () => block('Plant', tfNode(plant));
+    const sum = h('span', { class: 'sum' }, h('span', { class: 'plus' }, '+'), h('span', { class: 'minus' }, '−'));
+    let forward: Node[];
+    let feedback: Node | null = null;
+    let lead: Node | null = null;
+    if (s.tab === 'ss') {
+      lead = block('Reference gain', v('N'));
+      const own = s.source === 'plant';
+      forward = [block('Plant', own ? tfNode(plant) : h('span', { class: 'math' }, h('i', {}, 'ẋ'), ' = ', h('i', {}, 'Ax'), ' + ', h('i', {}, 'Bu')))];
+      feedback = block(s.est ? 'Estimator and gain' : 'State feedback', h('span', { class: 'math' }, h('i', {}, 'K'), h('i', {}, s.est ? 'x̂' : 'x')));
+    } else if (s.tab === 'locus') {
+      forward = [block('Gain', h('span', { class: 'math' }, h('i', {}, 'K'), ` = ${fmt(s.k)}`))];
+      if (s.shape === 'pid') forward.push(wire(), block('PID', h('span', { class: 'math' }, h('i', {}, 'C'), '(', h('i', {}, 's'), ')')));
+      forward.push(wire(), g());
+    } else if (s.tab === 'compare') {
+      forward = [
+        block('Controller', h('ul', { class: 'pens' }, ...METHODS.map((m) => h('li', {}, penKey(m), m.short)))),
+        wire(), g(),
+      ];
+    } else {
+      forward = [block('PID controller', pidLaw(s))];
+      if (s.limit) {
+        forward.push(wire(), block('Limits', h('span', { class: 'math' }, `±${fmt(s.umax)}`)));
+      }
+      forward.push(wire(), g());
+    }
+    this.el.classList.toggle('with-feedback', feedback !== null);
+    this.el.replaceChildren(
+      signal('r'), wire('stub'), ...(lead ? [lead, wire('stub')] : []),
+      h('div', { class: 'ring' }, sum, wire(), ...forward, h('span', { class: 'wire tap', 'aria-hidden': 'true' }),
+        h('div', { class: 'return' }, feedback, s.tab === 'ss' && !s.est ? h('span', { class: 'state-name' }, v('x')) : null)),
+      wire('stub'), signal('y'),
+    );
+  }
+}

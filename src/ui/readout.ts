@@ -1,0 +1,31 @@
+import { type StepMetrics } from '../engine/simulate';
+import { fmt, h, withUnit } from './dom';
+
+export type Tone = 'good' | 'warn' | 'bad';
+const ICON: Record<Tone, string> = { good: '✓', warn: '!', bad: '✕' };
+
+/** One plain sentence on whether the loop works. */
+export function verdict(tone: Tone, text: string): HTMLElement {
+  return h('p', { class: `verdict ${tone}`, role: 'status' }, h('span', { class: 'mark-icon', 'aria-hidden': 'true' }, ICON[tone]), h('span', {}, text));
+}
+
+/** Update a verdict only when it changes, so screen readers are not flooded. */
+export function setVerdict(slot: HTMLElement, tone: Tone, text: string) {
+  if (slot.dataset.text === text) return;
+  slot.dataset.text = text;
+  slot.replaceChildren(verdict(tone, text));
+}
+
+export function readout(rows: [string, string, string?][]): HTMLElement {
+  return h('dl', { class: 'readout' }, ...rows.map(([k, v, title]) => h('div', { title }, h('dt', {}, k), h('dd', {}, v))));
+}
+
+export const stepRows = (m: StepMetrics): [string, string, string?][] => [
+  ['Rise time', withUnit(m.riseTime, 's'), 'From 10 % to 90 % of the setpoint'],
+  ['Settling time', withUnit(m.settlingTime, 's'), 'Stays within 2 % of the setpoint from here on'],
+  ['Overshoot', `${fmt(m.overshoot)} %`, 'Peak beyond the setpoint'],
+  ['Final error', fmt(Math.abs(m.steadyStateError) < 5e-4 ? 0 : m.steadyStateError), 'Setpoint minus the output at the end of the step'],
+];
+
+/** Shared range for a trace that runs away. */
+export const DIVERGE_CLIP: [number, number] = [-3, 5];

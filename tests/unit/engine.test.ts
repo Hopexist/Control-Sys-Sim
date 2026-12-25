@@ -33,6 +33,13 @@ describe('polynomials', () => {
     near(r[0], -1, 1e-8);
     near(r[1], -1.01, 1e-8);
   });
+  it('resolves high multiplicity, beside other roots', () => {
+    roots(parsePoly('(s+1)^8')).forEach((r) => near(cabs({ re: r.re + 1, im: r.im }), 0, 1e-9));
+    const r = roots(parsePoly('(s+2)^3(s+2.5)(s+40)')).map((z) => z.re).sort((a, b) => a - b);
+    [-40, -2.5, -2, -2, -2].forEach((v, i) => near(r[i], v, 1e-6));
+    const pair = roots(parsePoly('(s^2+s+1)^3'));
+    pair.forEach((z) => near(Math.hypot(z.re + 0.5, Math.abs(z.im) - Math.sqrt(0.75)), 0, 1e-8));
+  });
   it('recovers random polynomials from their roots', () => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

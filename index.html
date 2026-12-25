@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Control Systems Simulator</title>
+    <meta name="description" content="Tune PID, state-space and root-locus designs, watch the step response, and compare Ziegler–Nichols with optimization." />
+    <meta name="theme-color" content="#d5dfda" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c1b1c" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <script>
+      try {
+        var t = localStorage.getItem('theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>This simulator runs in your browser and needs JavaScript.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
