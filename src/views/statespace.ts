@@ -1,10 +1,9 @@
-import { cabs } from '../engine/poly';
+import { cabs, roots } from '../engine/poly';
 import { niceCeil, stepMetrics } from '../engine/simulate';
 import {
   type FeedbackRun, type SS, ctrb, dominantPoles, eig, lqr, madd, matmul, mscale, obsv, parseMatrix, place,
   placeObserver, rank, referenceGain, simulateFeedback, ss2tf, ssProblem, tf2ss, transpose,
 } from '../engine/statespace';
-import { roots } from '../engine/poly';
 import { type TF, isStable, maxRe, rational } from '../engine/tf';
 import { type State, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
@@ -66,9 +65,21 @@ export function stateSpaceView(store: Store): View {
   const results = h('div', { class: 'stack' }, uChart.el, h('div', { class: 'pair' }, plane.el, info), table);
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), results);
 
+  /** A dead time too short to matter would only add extremely fast states, which ruin the arithmetic. */
+  const negligible = (s: State, g: TF) => {
+    if (g.delay === 0) return true;
+    let pace = s.wn;
+    if (s.design === 'lqr') {
+      const { A, B, C } = tf2ss({ ...g, delay: 0 });
+      const K = lqr(A, B, mscale(matmul(transpose(C), C), s.q), s.r)?.K;
+      pace = K ? Math.max(...eig(madd(A, matmul(B, K), -1)).map(cabs)) : 0;
+    }
+    return g.delay * Math.max(pace * (s.est ? s.speed : 1), ...roots(g.den).map(cabs)) < 1e-3;
+  };
+
   const read = (s: State, g: TF): SS | null => {
     mats.forEach((m) => m.fail(null));
-    if (s.source === 'plant') return tf2ss(rational(g, 2));
+    if (s.source === 'plant') return tf2ss(negligible(s, g) ? { ...g, delay: 0 } : rational(g, 2));
     const src = texts(s);
     const parsed: number[][][] = [];
     for (const [i, k] of (['A', 'B', 'C', 'D'] as const).entries()) {
@@ -105,11 +116,11 @@ export function stateSpaceView(store: Store): View {
       const sys = read(s, g);
       if (sys) current = sys;
       [source, design, zeta, wn, q, r, est, speed, ...mats].forEach((f) => f.sync(s));
-      approx.hidden = !(s.source === 'plant' && g.delay > 0);
+      approx.hidden = !(s.source === 'plant' && !negligible(s, g));
       placeBox.hidden = s.design !== 'place';
       lqrBox.hidden = s.design !== 'lqr';
       speed.el.hidden = !s.est;
-      if (!sys) return stop('Fix the matrix marked on the left to see a response.');
+      if (!sys) return stop('Fix the marked matrix to see a response.');
 
       const n = sys.A.length;
       const rc = rank(ctrb(sys.A, sys.B));

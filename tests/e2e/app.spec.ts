@@ -285,3 +285,17 @@ test('pid: the longest sample time also appears for a plant where the search is 
   await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('1');
   await expect(limit).toHaveText('3.13 s');
 });
+
+test('state space: a dead time that a fast design feels is kept and declared', async ({ page }) => {
+  const note = page.getByText('second-order approximation').filter({ visible: true });
+  await page.goto('./#preset=custom&num=1&den=s%2B1&delay=0.0005&tab=ss&design=lqr&q=1&r=1');
+  await expect(page.locator('.status:visible')).toContainText('Settles');
+  await expect(note).toHaveCount(0);
+  await page.goto('./#preset=custom&num=1&den=s%2B1&delay=0.0005&tab=ss&design=lqr&q=10000&r=0.01');
+  await expect(note).not.toHaveCount(0);
+});
+
+test('pid: margins of a stable loop never read as infinite or negative', async ({ page }) => {
+  await page.goto('./#preset=custom&num=1&den=s%2B1&tab=pid&kp=0.5&ki=0&kd=0');
+  await expect(page.locator('.readout:visible').filter({ hasText: 'Phase margin' })).toContainText('No limit');
+});

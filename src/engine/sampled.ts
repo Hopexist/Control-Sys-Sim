@@ -1,7 +1,7 @@
-import { turnsAround } from './frequency';
+import { resonances, turnsAround } from './frequency';
 import { type Complex, cabs, cadd, cdiv, cmul, cx, polyFromRoots, polyValC, roots } from './poly';
 import { type LoopOptions, type LoopResult } from './simulate';
-import { type Matrix, expm, mscale, ss2tf, tf2ss, zeros } from './statespace';
+import { type Matrix, expm, ss2tf, tf2ss, zeros } from './statespace';
 import { type PID, type TF, filterTime, freqRange, tf, timeScale } from './tf';
 
 /*
@@ -110,27 +110,38 @@ export function simulateSampled(o: LoopOptions, h: number): LoopResult {
 
 /** Loop gain that the sampled controller sees at each frequency up to half the sampling rate. */
 export function sampledLoop(plant: TF, pid: PID, h: number): (w: number) => Complex {
-  const { A, B, C } = tf2ss(plant);
+  // Count time in samples, or in shorter units if the plant is much faster. The matrices then have entries of ordinary size.
+  const n = plant.den.length - 1;
+  const span = Math.sqrt(Math.max(1, h * Math.max(...roots(plant.den).map(cabs))));
+  const unit = h / span;
+  const lead = n - (plant.num.length - 1);
+  const { A, B, C } = tf2ss(tf(plant.num.map((c, i) => c * unit ** (i + lead)), plant.den.map((c, i) => c * unit ** i)));
   const { d, r } = splitDelay(plant.delay, h);
-  const whole = hold(A, B, h);
-  const late = hold(A, B, h - r); // new control acts for the last h − r seconds
+  const whole = hold(A, B, span);
+  const late = hold(A, B, span * (1 - r / h)); // new control acts for the last part of the sample
   const Ga = whole.Gam.map((v, i) => [v[0] - late.Gam[i][0]]);
-  // Work in γ = (z − 1)/h. It tends to s as h shrinks, so nothing cancels.
-  const E = whole.Phi.map((row, i) => row.map((v, j) => (v - (i === j ? 1 : 0)) / h));
-  const pulse = (G: Matrix) => ss2tf({ A: E, B: mscale(G, 1 / h), C, D: 0 });
+  // Work in γ = z − 1. It tends to s·h as h shrinks, so nothing cancels.
+  const E = whole.Phi.map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)));
+  // Each integrator is a root at γ = 0 exactly. Rounding would move it a little, which matters at low frequency.
+  let atOne = 0;
+  while (plant.den[n - atOne] === 0) atOne++;
+  const pulse = (G: Matrix) => {
+    const p = ss2tf({ A: E, B: G, C, D: 0 });
+    return { num: p.num, den: p.den.map((c, i) => (i > n - atOne ? 0 : c)) };
+  };
   const gb = pulse(late.Gam);
   const ga = r > 1e-9 * h ? pulse(Ga) : null;
   const tau = filterTime(pid);
   return (w) => {
     const half = (w * h) / 2;
     const z = cx(Math.cos(2 * half), Math.sin(2 * half));
-    const g = cmul(cx((2 * Math.sin(half)) / h), cx(-Math.sin(half), Math.cos(half)));
+    const g = cmul(cx(2 * Math.sin(half)), cx(-Math.sin(half), Math.cos(half)));
     let G = cdiv(polyValC(gb.num, g), polyValC(gb.den, g));
     if (ga) G = cadd(G, cdiv(cdiv(polyValC(ga.num, g), polyValC(ga.den, g)), z));
     if (d > 0) G = cmul(G, cx(Math.cos(w * h * d), -Math.sin(w * h * d)));
     let c = cx(pid.kp);
-    if (pid.ki !== 0) c = cadd(c, cdiv(cmul(cx(pid.ki), z), g));
-    if (pid.kd !== 0) c = cadd(c, cdiv(cmul(cx(pid.kd), g), cadd(cmul(cx(tau), g), z)));
+    if (pid.ki !== 0) c = cadd(c, cdiv(cmul(cx(pid.ki * h), z), g));
+    if (pid.kd !== 0) c = cadd(c, cdiv(cmul(cx(pid.kd), g), cadd(cmul(cx(tau), g), cmul(cx(h), z))));
     return cmul(c, G);
   };
 }
@@ -140,6 +151,9 @@ export function isSampledStable(plant: TF, pid: PID, h: number): boolean {
   // A plant zero at the origin hides the integrator from the output, but it still drifts.
   if (pid.ki !== 0 && plant.num[plant.num.length - 1] === 0) return false;
   let poles = roots(plant.den);
+  // A plant that grows this much between readings leaves no digits for the count, and no
+  // margin for a controller: the gain would have to be right to better than one percent.
+  if (poles.reduce((sum, p) => sum + Math.max(0, p.re), 0) * h > Math.log(1000)) return false;
   const top = Math.max(...poles.map(cabs), 1e-300);
   const atOrigin = (p: Complex) => cabs(p) <= 1e-9 * top;
   let g = plant;
@@ -152,8 +166,10 @@ export function isSampledStable(plant: TF, pid: PID, h: number): boolean {
   const atOne = poles.filter(atOrigin).length + (pid.ki !== 0 ? 1 : 0);
   const hi = Math.PI / h;
   const lo = Math.min(freqRange(plant)[0] * 1e-3, pid.ki !== 0 && pid.kp !== 0 ? Math.abs(pid.ki / pid.kp) * 1e-3 : Infinity, hi * 1e-4);
-  const points = Math.min(20000, Math.max(400, Math.ceil((8 * plant.delay) / h)));
-  const turns = turnsAround(sampledLoop(g, pid, h), lo, hi, atOne, points);
+  // Above half the sampling rate, a resonance shows up folded back.
+  const fold = (w: number) => Math.abs(w - 2 * hi * Math.round(w / (2 * hi)));
+  const marks = resonances(poles).flat().map(fold);
+  const turns = turnsAround(sampledLoop(g, pid, h), lo, hi, atOne, 400, plant.delay, marks);
   return turns !== null && open - turns === 0;
 }
 

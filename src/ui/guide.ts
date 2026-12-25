@@ -84,7 +84,7 @@ export const GUIDES: Record<State['tab'], Guide> = {
     example: 'A lower score is not everything',
     steps: [
       { text: 'Three equal lags. Optimization cuts the ITAE score by 37 % and lowers the sensitivity peak from 2.24 to 1.8. It still overshoots, because the score counts time and not swings.', see: ['37 %', '2.24', '1.8'] },
-      { text: 'Ask for more robustness with a sensitivity limit of 1.4. Now Ziegler–Nichols scores 14 % better, but only by breaking the limit.', set: { maxMs: 1.4 }, see: ['14 %', '1.4'] },
+      { text: 'Ask for more robustness with a sensitivity limit of 1.4. Now Ziegler–Nichols scores 12 % lower, but only by breaking the limit.', set: { maxMs: 1.4 }, see: ['12 %', '1.4'] },
     ],
   },
   fit: {

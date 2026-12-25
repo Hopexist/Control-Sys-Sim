@@ -1,14 +1,15 @@
+import { isLoopStable } from '../engine/frequency';
 import { measurementNoise, rmsDifference } from '../engine/noise';
 import { type LoopOptions, type LoopResult, autoDuration, simulateLoop, stepMetrics } from '../engine/simulate';
 import { isSampledStable, longestSampleTime, sampledLoop, sampledMargins, simulateSampled } from '../engine/sampled';
-import { type PID, type TF, actionSign, closedLoopPoles, freqRange, isStable, margins, maxRe, pidTF, series } from '../engine/tf';
+import { type PID, type TF, actionSign, closedLoopPoles, freqRange, margins, maxRe, pidTF, series } from '../engine/tf';
 import { scoringDisturbance, zieglerNicholsReaction, zieglerNicholsUltimate } from '../engine/tuning';
 import { FILTER_N, type State, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { slider, toggle } from '../ui/fields';
 import { gainSliders } from '../ui/gains';
-import { DIVERGE_CLIP, readout, setVerdict, stepRows } from '../ui/readout';
+import { DIVERGE_CLIP, phaseMarginText, readout, setVerdict, stepRows } from '../ui/readout';
 import { type View } from './view';
 
 export const pidOf = (s: State): PID => ({ kp: s.kp, ki: s.ki, kd: s.kd, n: s.filter });
@@ -93,7 +94,7 @@ export function pidView(store: Store): View {
       const loop = series(pidTF(pid), g);
       const poles = closedLoopPoles(loop);
       const sampling = s.ts > 0;
-      const stable = sampling ? isSampledStable(g, pid, s.ts) : isStable(poles);
+      const stable = sampling ? isSampledStable(g, pid, s.ts) : isLoopStable(loop);
       if (sampling && limitKey !== JSON.stringify([g, pid])) {
         limitKey = JSON.stringify([g, pid]);
         const search = () => {
@@ -137,7 +138,7 @@ export function pidView(store: Store): View {
         const re = maxRe(poles);
         d = off
           ? { tone: 'warn', text: 'The controller is off. Raise a gain to close the loop.' }
-          : { tone: 'bad', text: re < 1e-6 ? 'On the edge of instability. The loop never settles.' : `Unstable. The swing or drift doubles every ${fmt(Math.LN2 / re)} s.` };
+          : { tone: 'bad', text: re < -1e-6 ? 'Unstable. The dead time makes the output swing ever wider.' : re < 1e-6 ? 'On the edge of instability. The loop never settles.' : `Unstable. The swing or drift doubles every ${fmt(Math.LN2 / re)} s.` };
       } else if (s.limit && run.diverged) d = { tone: 'bad', text: 'The control signal hits its limit and the plant runs away.' };
       else if (run.coarse) d = { tone: 'warn', text: sampling ? 'The plot is too long for this sample time. Shorten the plot.' : 'The gains are too fast to simulate over this length. Shorten the plot.' };
       else d = off ? { tone: 'warn', text: 'The controller is off. Raise a gain to close the loop.' }
@@ -167,7 +168,7 @@ export function pidView(store: Store): View {
         h('section', {}, h('h3', {}, 'Step'), readout(stable ? stepRows(m) : stepRows({ ...m, riseTime: NaN, settlingTime: NaN, overshoot: NaN, steadyStateError: NaN }))),
         h('section', {}, h('h3', {}, 'Robustness'), readout([
           ['Gain margin', stable ? (mg.gainMargin === Infinity ? 'No limit' : `× ${fmt(mg.gainMargin)}`) : '–', 'How far the loop gain can change before the loop turns unstable'],
-          ['Phase margin', stable ? withUnit(mg.phaseMargin, '°') : '–', 'Extra phase lag the loop can take'],
+          ['Phase margin', stable ? phaseMarginText(mg.phaseMargin) : '–', 'Smallest phase shift that makes the loop unstable'],
           ['Sensitivity peak', stable ? fmt(mg.ms) : '–', 'Below 2 is robust'],
           ...(sampling ? [['Longest sample time', Number.isNaN(longest) ? '…' : longest === Infinity ? 'No limit' : longest > 0 ? withUnit(longest, 's') : '–', 'Slower sampling than this makes the loop unstable'] as [string, string, string]] : []),
           ['Peak control', fmt(run.u.reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 'Largest control signal in the plot'],

@@ -142,7 +142,7 @@ export function headline(r: CompareResult, q: CompareRequest): { tone: Tone; tex
     zn.scores.ms > q.maxMs * 1.01 ? 'sensitivity' : '', zn.scores.peakU > r.maxU * 1.01 ? 'control' : '',
   ].filter(Boolean).join(' and ');
   const why = broken ? `, but it breaks your ${broken} limit` : ', so the search missed a better tuning';
-  return { tone: 'warn', text: `Ziegler–Nichols scores ${fmt(-100 * change, 2)} % lower on ${on}${why}. ${sens}${limits}` };
+  return { tone: 'warn', text: `Ziegler–Nichols scores ${fmt(100 * (1 - zn.scores.score / opt.scores.score), 2)} % lower on ${on}${why}. ${sens}${limits}` };
 }
 
 /** Small multiples on one scale, one per method, with a table of worst cases. */

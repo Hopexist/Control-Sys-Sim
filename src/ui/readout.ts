@@ -27,5 +27,8 @@ export const stepRows = (m: StepMetrics): [string, string, string?][] => [
   ['Final error', fmt(Math.abs(m.steadyStateError) < 5e-4 ? 0 : m.steadyStateError), 'Setpoint minus the output at the end of the step'],
 ];
 
+/** Smallest phase shift, in either direction, that makes a stable loop unstable. */
+export const phaseMarginText = (pm: number) => (Number.isFinite(pm) ? withUnit(Math.abs(pm), '°') : 'No limit');
+
 /** Shared range for a trace that runs away. */
 export const DIVERGE_CLIP: [number, number] = [-3, 5];

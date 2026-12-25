@@ -86,7 +86,7 @@ def sampled(num, den, delay, pid, h, steps=None):
     M, R = np.zeros((m, m)), np.zeros(m)
     q = kd / (tau + h) if kd else 0
     er = np.zeros(m); er[:n] = -c[0]
-    M[I] = ki * h * er; M[I, I] += 1; R[I] = ki * h
+    M[I] = ki * h * er; M[I, I] += 1 if ki else 0; R[I] = ki * h  # an unused integrator would add a pole at 1
     M[D] = q * er; M[D, D] += tau / (tau + h) if kd else 0; M[D, E] -= q; R[D] = q
     M[E] = er; R[E] = 1
     u, ru = kp * er + M[I] + M[D], kp + R[I] + R[D]
@@ -117,6 +117,45 @@ for name, r in loops.items():
         radius, y, u = sampled(r["num"], r["den"], r["delay"], r["pid"], h, 60)
         runs.append({"h": h, "radius": float(radius), "y": y, "u": u})
     out["sampled"][name] = {"longest": float(brentq(lambda h: f(h) - 1, grid[first - 1], grid[first], xtol=1e-10)), "runs": runs}
+
+# Badly scaled loops with integrators: spectral radius at several sample times.
+out["sampled_odd"] = []
+for num, den, delay, pid in [
+    ([3.636e-14, 3.466e-17], [1, 0.01134, 0.00002677, 8.615e-9, 0, 0], 1000.0, (3.37, 0.000875, 83900)),
+    ([1e6], [1, 1000, 0], 0.0, (0.5, 5, 0.0004)),
+    ([2e-5], [1, 0.01, 0], 40.0, (0.5, 0.0002, 60)),
+    ([1], [1, 0, 0], 0.3, (0.5, 0.02, 1)),
+]:
+    unit = (delay or 1 / den[1])
+    out["sampled_odd"].append({"num": num, "den": den, "delay": delay, "pid": pid,
+                               "runs": [[unit * k, float(sampled(num, den, delay, pid, unit * k))] for k in (0.05, 0.2, 0.5, 1.0, 1.5062, 3.0, 8.0)]})
+
+# Random loops: stable or not, by eigenvalues. The listed ones once went wrong.
+odd = [([34.53, 5822, 245300], [1, -72.03, -2716, -169.6, -3929], 0.0, (19.3, 4.03, 0), 0.11476321560532),
+       ([8.013, 21.65, 5.846], [1, 3.741, 79.71, 286.6, 257.2, 79.8], 5.0, (0.0634, 0.171, 0.0247), 0.0709822948191013),
+       # Resonances so sharp that a frequency grid steps over them.
+       ([-0.00001146], [1, 0.02707, 0.7404, 0.02004], 50.0, (-12.9, -7.02, -627), 46.27173940170286),
+       ([1581e6, 1545e10, 5412e12], [1, 6416, 4572e4, 2302e8, 3529e11, 0], 0.0, (0.354, 0, 0), 0.0002727270854000396),
+       ([41.76, 13.21], [1, 4.982, 18.17, 58.85, 75.91, 9.115], 1.0, (0.0191, 0, 0.00293), 10.070021675868556)]
+pick = np.random.default_rng(5)
+while len(odd) < 160:
+    n = int(pick.integers(1, 6))
+    poles = []
+    while len(poles) < n:
+        k, m = pick.random(), 10 ** pick.uniform(-1, 1)
+        if k < 0.4 and len(poles) + 2 <= n:
+            z = pick.choice([0.05, 0.3, 0.9])
+            poles += [m * (-z + 1j * np.sqrt(1 - z * z)), m * (-z - 1j * np.sqrt(1 - z * z))]
+        else:
+            poles.append(0 if k < 0.5 else m if k < 0.6 else -m)
+    den = np.real(np.poly(poles))
+    pid = (10 ** pick.uniform(-1.5, 0.5), 10 ** pick.uniform(-2, 0), pick.choice([0, 0.1, 1]))
+    odd.append(([10 ** pick.uniform(-1, 0.5) * abs(den[-1] or 1)], den.tolist(), float(pick.choice([0, 0.1, 1, 5])), pid, 10 ** pick.uniform(-1.3, 0.3)))
+out["sampled_random"] = []
+for num, den, delay, pid, h in odd:
+    radius = sampled(num, den, delay, pid, h)
+    if abs(radius - 1) > 1e-4:
+        out["sampled_random"].append({"num": num, "den": den, "delay": delay, "pid": [float(v) for v in pid], "h": h, "stable": bool(radius < 1)})
 
 # Fit of a first-order model with dead time to recorded steps, by SciPy's curve_fit from many starts.
 def fopdt(t, k, tau, delay, base):

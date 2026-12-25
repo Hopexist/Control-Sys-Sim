@@ -18,6 +18,20 @@
 | 8 | Explanations and worked examples | Done |
 | 9 | Accessibility and speed | Done |
 
+After the backlog, a search with random plants compared methods that do not depend on each other. It found the bugs below. Each has a test.
+
+| Bug | Fix |
+|---|---|
+| The sampled-stability check could hang on a fast unstable plant | It stops at the first overflow |
+| Sampled stability was wrong with integrators on a slow time scale, with long dead time, and with very sharp resonances | Time is counted in samples, steps follow the delay, and the sweep stops at each resonance |
+| The PID tool judged stability with the Padé approximation, which can be wrong for long dead time | It uses the exact Nyquist count |
+| The optimizer found nothing for an undamped spring or a notch | Its first guess no longer sits on the resonance or the zero |
+| The optimizer broke its limits, and took over 30 s, with a tiny dead time | Better first guesses, a penalty that grows far beyond the limit, and time steps that do not shrink to the dead time |
+| A short dead time was dropped from fast loops that feel it, in the plots and in state space (introduced by the fixes above, found in review) | It is compared with the speed of the closed loop |
+| “Scores 4624 % lower” | The percentage is now relative to the optimized score |
+| LQR blamed the plant when a tiny dead time ruined the arithmetic | Dead time under a thousandth of the time scale is left out in state space |
+| “∞” and negative phase margins on stable loops | “No limit”, and the smallest phase shift in either direction |
+
 ## What "done" means
 
 1. **Frequency response.** A fifth tool draws Bode magnitude and phase and the Nyquist curve of the loop. Margins are marked on the curves. Dead time is exact. The numbers match python-control, and a Nyquist count of unstable poles agrees with the closed-loop poles on every preset.

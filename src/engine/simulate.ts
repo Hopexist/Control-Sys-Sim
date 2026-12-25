@@ -61,7 +61,7 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   const step = o.step ?? 1;
   const dist = o.disturbance ?? 0;
   const distAt = o.disturbanceAt ?? Infinity;
-  const L = plant.delay;
+  let L = plant.delay;
   const uMin = o.uMin ?? -Infinity;
   const uMax = o.uMax ?? Infinity;
   const limited = Number.isFinite(uMin) || Number.isFinite(uMax);
@@ -71,11 +71,14 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   let tau = filterTime(pid);
   const fastPlant = Math.max(0, ...closedLoopPoles(tf([0], plant.den)).map(cabs));
   const loop = series(pidTF(pid), tf(plant.num, plant.den));
-  // With dead time the loop's own poles do not bound the speed; the parts do.
-  const fastLoop = L === 0 ? Math.max(0, ...closedLoopPoles(loop).map(cabs)) : 0;
-  const fastest = Math.max(fastPlant, fastLoop, tau > 0 ? 1 / tau : 0);
+  const fastParts = Math.max(fastPlant, tau > 0 ? 1 / tau : 0);
+  const fastLoop = Math.max(fastParts, ...closedLoopPoles(loop).map(cabs));
   const maxSteps = o.maxSteps ?? 40000;
-  const wanted = Math.max(o.minSteps ?? 1500, Math.ceil((duration * fastest) / 0.4));
+  const stepsFor = (speed: number) => Math.max(o.minSteps ?? 1500, Math.ceil((duration * speed) / 0.4));
+  // A delay far below the step that the loop needs without it changes nothing visible, and would force millions of steps.
+  if (L < duration / Math.min(stepsFor(fastLoop), maxSteps) / 20) L = 0;
+  // With dead time the loop's own poles do not bound the speed; the parts do.
+  const wanted = stepsFor(L === 0 ? fastLoop : fastParts);
   const coarse = wanted > maxSteps;
   let dt = duration / Math.min(wanted, maxSteps);
   // Put the noise jumps on step boundaries.

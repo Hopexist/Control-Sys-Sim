@@ -7,7 +7,7 @@ import { fmt, h, withUnit } from '../ui/dom';
 import { segmented } from '../ui/fields';
 import { gainSliders } from '../ui/gains';
 import { NyquistPlot } from '../ui/nyquist';
-import { type Tone, readout, setVerdict } from '../ui/readout';
+import { type Tone, phaseMarginText, readout, setVerdict } from '../ui/readout';
 import { pidOf } from './pid';
 import { type View } from './view';
 
@@ -61,7 +61,7 @@ export function frequencyView(store: Store): View {
       } else {
         const gm = up === Infinity ? (down === 0 ? 'no gain limit' : `gain must stay above ${fmt(down)} of its value`)
           : down === 0 ? `gain can rise ${fmt(up)}-fold` : `gain can change by a factor of ${fmt(down)} to ${fmt(up)}`;
-        const pm = m.phaseMargin === Infinity ? 'gain never reaches 1' : `${fmt(m.phaseMargin)}° of phase to spare`;
+        const pm = m.phaseMargin === Infinity ? 'gain never reaches 1' : `${fmt(Math.abs(m.phaseMargin))}° of phase to spare`;
         tone = m.ms > 2.5 ? 'warn' : 'good';
         text = `${name} is ${m.ms > 2.5 ? 'stable but fragile' : 'stable'} when closed: ${gm}, ${pm}.`;
       }
@@ -69,7 +69,7 @@ export function frequencyView(store: Store): View {
 
       const gm = Number.isFinite(m.wPhase) ? { t: m.wPhase, y0: -20 * Math.log10(m.gainMargin), y1: 0, label: `Gain margin × ${fmt(m.gainMargin)}` } : null;
       const at = Number.isFinite(m.wGain) ? sampleAt(b.w, b.phase, m.wGain) : NaN;
-      const pm = Number.isFinite(m.wGain) ? { t: m.wGain, y0: at, y1: at - m.phaseMargin, label: `Phase margin ${fmt(m.phaseMargin)}°`, left: true } : null;
+      const pm = Number.isFinite(m.wGain) ? { t: m.wGain, y0: at, y1: at - m.phaseMargin, label: `Phase margin ${fmt(stable ? Math.abs(m.phaseMargin) : m.phaseMargin)}°`, left: true } : null;
       const axis = { tMax: range[1], logFrom: range[0] };
       mag.update({
         ...axis, series: [{ id: 'm', label: 'Gain', pen: '--pen-mine', t: b.w, y: b.db }], yStep: 20,
@@ -94,7 +94,7 @@ export function frequencyView(store: Store): View {
         h('section', {}, h('h3', {}, 'Margins'), readout([
           ['Gain can rise by', show(up === Infinity ? 'No limit' : `× ${fmt(up)}, ${fmt(20 * Math.log10(up))} dB`)],
           ...(down > 0 ? [['Gain can fall to', show(`× ${fmt(down)}, ${fmt(20 * Math.log10(down))} dB`)] as [string, string]] : []),
-          ['Phase margin', show(withUnit(m.phaseMargin, '°'))],
+          ['Phase margin', show(phaseMarginText(m.phaseMargin)), 'Smallest phase shift that makes the loop unstable'],
           ['Delay margin', show(dm === Infinity ? 'No limit' : withUnit(dm, 's')), 'Extra dead time the loop can take'],
           ['Sensitivity peak', show(fmt(m.ms)), 'Below 2 is robust'],
           ['Gain is 1 at', withUnit(m.wGain, 'rad/s')],

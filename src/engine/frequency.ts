@@ -111,23 +111,32 @@ export function nyquistCount(loop: TF): NyquistCount | null {
 
   const [lo, hi] = freqRange(loop);
   // With integrators, start low enough that the curve is on its asymptote.
-  const turns = turnsAround((w) => freq(loop, w), lo * 1e-3, hi, atZero);
+  const turns = turnsAround((w) => freq(loop, w), lo * 1e-3, hi, atZero, 4000, loop.delay, resonances(poles).flat());
   return turns === null ? null : { open, turns, closed: open - turns };
+}
+
+/** Frequencies on and around each lightly damped pole, whose peak could hide between two grid points. */
+export function resonances(poles: Complex[]): number[][] {
+  return poles.filter((p) => p.im > 0 && Math.abs(p.re) < 0.05 * p.im)
+    .map((p) => [-30, -5, -1.5, -0.5, 0, 0.5, 1.5, 5, 30].map((k) => p.im + k * Math.abs(p.re)));
 }
 
 /**
  * Net counterclockwise turns around −1 of a curve and its mirror image, with a
  * detour around `atZero` poles where the sweep starts. Null if it meets −1.
+ * With a delay, steps stay short enough to follow the turning, as long as the
+ * curve is large enough to go around −1. `marks` are frequencies to stop at.
  */
-export function turnsAround(curve: (w: number) => Complex, lo: number, hi: number, atZero: number, n = 4000): number | null {
-  const angle = (w: number) => {
-    const l = curve(w);
-    return Math.atan2(l.im, 1 + l.re);
-  };
+export function turnsAround(curve: (w: number) => Complex, lo: number, hi: number, atZero: number, n = 4000, delay = 0, marks: number[] = []): number | null {
+  const of = (l: Complex) => Math.atan2(l.im, 1 + l.re);
+  const angle = (w: number) => of(curve(w));
   const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   let ok = true;
   const sweep = (a: number, fa: number, b: number, fb: number, depth: number): number => {
     const d = wrap(fb - fa);
+    // Give up at once: NaN would otherwise split every interval 40 times over.
+    if (Number.isNaN(d)) ok = false;
+    if (!ok) return d;
     if (Math.abs(d) < 0.4) return d;
     if (depth > 40) {
       ok = false;
@@ -139,13 +148,23 @@ export function turnsAround(curve: (w: number) => Complex, lo: number, hi: numbe
   };
   let total = 0;
   let w = lo;
-  let f = angle(w);
-  for (let i = 1; i <= n; i++) {
-    const w2 = i === n ? hi : lo * Math.pow(hi / lo, i / n);
-    const f2 = angle(w2);
+  let l = curve(w);
+  let f = of(l);
+  const grow = Math.pow(hi / lo, 1 / n) - 1;
+  const stops = marks.filter((m) => m > lo && m < hi).sort((a, b) => a - b);
+  let next = 0;
+  for (let i = 0; w < hi && ok; i++) {
+    let step = w * grow;
+    if (delay > 0 && cabs(l) > 0.1) step = Math.min(step, 0.5 / delay);
+    let w2 = w + step > hi * (1 - 1e-9) ? hi : w + step;
+    while (next < stops.length && stops[next] <= w) next++;
+    if (stops[next] < w2) w2 = stops[next];
+    l = curve(w2);
+    const f2 = of(l);
     total += sweep(w, f, w2, f2, 0);
     w = w2;
     f = f2;
+    if (i > 200000) ok = false;
   }
   // The detour around poles at the origin turns the curve by −180° for each.
   const exact = (2 * total - atZero * Math.PI) / (2 * Math.PI);

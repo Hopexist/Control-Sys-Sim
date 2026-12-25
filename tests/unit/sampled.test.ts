@@ -49,6 +49,26 @@ describe('sampled PID', () => {
       for (const t of [0.5, 1, 2, 4]) expect(Math.abs(sampleAt(fast.t, fast.y, t) - sampleAt(smooth.t, smooth.y, t))).toBeLessThan(5e-3);
     });
   }
+  it('agrees with the eigenvalues on badly scaled loops with integrators', () => {
+    for (const r of extra.sampled_odd) {
+      for (const [h, radius] of r.runs) {
+        const pid = { kp: r.pid[0], ki: r.pid[1], kd: r.pid[2], n: 10 };
+        expect([r.den, h, isSampledStable(tf(r.num, r.den, r.delay), pid, h)]).toEqual([r.den, h, radius < 1]);
+      }
+    }
+  });
+  it('agrees with the eigenvalues on random loops', () => {
+    expect(extra.sampled_random.filter((r) => r.stable).length).toBeGreaterThan(30);
+    for (const r of extra.sampled_random) {
+      const pid = { kp: r.pid[0], ki: r.pid[1], kd: r.pid[2], n: 10 };
+      expect({ ...r, stable: isSampledStable(tf(r.num, r.den, r.delay), pid, r.h) }).toEqual(r);
+    }
+  });
+  it('gives up quickly when a fast unstable plant overflows', () => {
+    const start = performance.now();
+    expect(isSampledStable(tf([49.11, 7.425], [1, -0.1298, -33.05, -70.29, -0.9895, -2.103]), { kp: 0.0106, ki: 0, kd: 0.00788, n: 10 }, 400)).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
   it('gives the textbook limit h < 2/K for a pure integrator under P control', () => {
     const pid = { kp: 4, ki: 0, kd: 0, n: 10 };
     expect(longestSampleTime(tf([1], [1, 0]), pid)).toBeCloseTo(0.5, 6);

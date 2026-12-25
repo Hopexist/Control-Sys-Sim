@@ -239,7 +239,8 @@ export function defaultMaxU(g: TF): number {
  * Tune by direct search: score a coarse grid and the supplied starts, then run
  * Nelder–Mead on the logarithms of the gains from the best three.
  *
- * Constraints are exact penalties: far steeper than any gain in the criterion.
+ * Constraints are exact penalties: far steeper than any gain in the criterion, near
+ * the limit and far beyond it, where the score can fall with the square of the gain.
  * The search uses no random numbers, so the same input gives the same result.
  */
 export function optimize(o: OptimizeOptions): OptimizeResult {
@@ -273,7 +274,7 @@ export function optimize(o: OptimizeOptions): OptimizeResult {
     let peakU = 0;
     for (let i = 0; i < r.t.length && r.t[i] <= T; i++) peakU = Math.max(peakU, Math.abs(r.u[i]));
     const violation = Math.max(0, ms / o.maxMs - 1) + Math.max(0, peakU / o.maxU - 1);
-    return { cost: criterionCost(r.t, r.y, o.criterion, T, o.goal) * (1 + 100 * violation), violation };
+    return { cost: criterionCost(r.t, r.y, o.criterion, T, o.goal) * (1 + 100 * violation) * (1 + violation) ** 3, violation };
   };
   const cost = (v: number[]) => (v.some((x) => Math.abs(x) > 25) ? 1e12 : assess(decode(v)).cost);
 
@@ -287,7 +288,12 @@ export function optimize(o: OptimizeOptions): OptimizeResult {
 
   const u = ultimate(plant);
   const ts = timeScale(plant);
-  const k0 = u ? Math.abs(u.ku) : 1 / Math.max(1e-9, cabs(freq(plant, 1 / ts)));
+  // Without an ultimate gain, start from the plant's gain near its own speed. The middle of
+  // three values avoids a zero or a resonance that sits exactly there.
+  const near = [0.5, 1, 2].map((x) => cabs(freq(plant, x / ts))).map((g) => (Number.isFinite(g) ? g : 1e30)); // on an undamped pole
+  const middle = [...near].sort((a, b) => a - b)[1];
+  const size = near[1] > middle / 10 && near[1] < middle * 10 ? near[1] : middle;
+  const k0 = u ? Math.abs(u.ku) : 1 / Math.max(1e-9, size);
   const t0 = u ? u.tu : ts;
   const starts = (o.starts ?? []).map(encode);
   for (const a of [0.03, 0.1, 0.3, 0.7, 2]) {
@@ -299,6 +305,13 @@ export function optimize(o: OptimizeOptions): OptimizeResult {
       const base = [Math.log(a * k0), Math.log((a * k0) / (ti * t0))];
       if (structure === 'PI') starts.push(base);
       else for (const td of [0.05, 0.15, 0.5]) starts.push([...base, Math.log(a * k0 * td * t0)]);
+    }
+  }
+  // A tiny dead time puts the ultimate gain far beyond any useful one, so also start from the plant's own gain and speed.
+  if (u && k0 * size > 30 && structure !== 'P') {
+    for (const a of [0.3, 1, 4]) {
+      const base = [Math.log(a / size), Math.log(a / (size * ts))];
+      starts.push(structure === 'PI' ? base : [...base, Math.log((a * ts * 0.05) / size)]);
     }
   }
   const scored = starts.map((v) => ({ v, f: cost(v) })).sort((a, b) => a.f - b.f);
