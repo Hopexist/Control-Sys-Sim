@@ -110,7 +110,7 @@ export function fitView(store: Store): View {
       fields.forEach((f, i) => f.fail(errors[i]));
       const sure = result !== null && result.r2 >= 0.5;
       use.disabled = !sure;
-      plots.classList.toggle('stale-plots', !result);
+      plots.classList.toggle('stale', !result);
       source.textContent = next
         ? `${next.t.length} rows${next.column ? `, output from “${next.column.slice(0, 40)}”` : ''}${next.skipped ? `, ${next.skipped} without a value left out` : ''}.` : '';
       if (!next || !result) {

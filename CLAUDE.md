@@ -46,7 +46,9 @@ The comparison must stay fair: same loop, horizon and metrics for each method. T
 ## Interface rules
 
 - Each tuning method keeps one pen colour in every chart: `--pen-zn`, `--pen-opt`, `--pen-alt` (the chosen second rule), `--pen-mine`. They passed a colour-blind check in both themes, so re-check if you change one.
+- Worked examples live in `src/ui/guide.ts`. Figures in `see` must appear in the tool, and a browser test checks them.
 - Dark colours appear twice in `style.css` (theme button, and system setting). Change both.
 - B612 is for the interface. STIX Two (`.math`, `.formula`) is for mathematics only.
 - Text is sentence case, plain and short. Errors say what to fix.
+- `tests/e2e/a11y.spec.ts` runs axe on every tool in both themes. Add new screens to its list.
 - Look at a screenshot at 1360 px and 390 px, light and dark, before calling a visual change done.

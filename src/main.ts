@@ -91,10 +91,10 @@ const delay = entry({
 const plantBar = h('div', { class: 'plant-bar' }, preset.el, num.el, den.el, delay.el,
   h('p', { class: 'note-text' }, 'Write polynomials in s, such as ', h('span', { class: 'math' }, '(s+1)(s+2)'), ', or list coefficients, such as ', h('span', { class: 'math' }, '1 3 2'), '.'));
 
-const workspace = h('main', { id: 'workspace', role: 'tabpanel', tabindex: -1 });
+const workspace = h('div', { id: 'workspace', role: 'tabpanel', tabindex: -1 });
 document.getElementById('app')!.append(
   h('header', {}, h('h1', {}, 'Control Systems Simulator'), tablist, h('div', { class: 'actions' }, copy, theme, say)),
-  diagram.el, plantBar, workspace,
+  h('main', {}, diagram.el, plantBar, workspace),
 );
 
 let hashTimer = 0;

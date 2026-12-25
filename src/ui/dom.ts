@@ -23,6 +23,9 @@ export function svg<K extends keyof SVGElementTagNameMap>(tag: K, props: Props =
   return el;
 }
 
+/** Box for a wide table. It takes focus, so that the arrow keys can scroll it. */
+export const scroller = (label: string, ...children: Child[]) => h('div', { class: 'scroll', role: 'group', tabindex: 0, 'aria-label': label }, ...children);
+
 /** Three significant digits, a true minus sign, and no exponent in the everyday range. */
 export function fmt(v: number, digits = 3): string {
   if (Number.isNaN(v)) return '–';

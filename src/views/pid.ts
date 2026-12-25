@@ -68,7 +68,10 @@ export function pidView(store: Store): View {
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), uChart.el, info, table);
   let lastPlant = '';
   let limitKey = '';
+  /** NaN while the search has not run yet. */
   let longest = 0;
+  let searchTime = 0;
+  let searchTimer = 0;
 
   return {
     controls,
@@ -93,7 +96,21 @@ export function pidView(store: Store): View {
       const stable = sampling ? isSampledStable(g, pid, s.ts) : isStable(poles);
       if (sampling && limitKey !== JSON.stringify([g, pid])) {
         limitKey = JSON.stringify([g, pid]);
-        longest = longestSampleTime(g, pid);
+        const search = () => {
+          const start = performance.now();
+          longest = longestSampleTime(g, pid);
+          searchTime = performance.now() - start;
+        };
+        clearTimeout(searchTimer);
+        // A slow search waits for a pause, so that the sliders stay quick.
+        if (searchTime < 15) search();
+        else {
+          longest = NaN;
+          searchTimer = window.setTimeout(() => {
+            search();
+            store.set({});
+          }, 150);
+        }
       }
       const simulate = (o: LoopOptions) => (sampling ? simulateSampled(o, s.ts) : simulateLoop(o));
       const T = s.tend > 0 ? s.tend : autoDuration(g, pid, s.dom);
@@ -115,7 +132,7 @@ export function pidView(store: Store): View {
       const off = pid.kp === 0 && pid.ki === 0 && pid.kd === 0;
       let d: { tone: 'good' | 'warn' | 'bad'; text: string };
       if (!stable && sampling && !off) {
-        d = { tone: 'bad', text: longest > 0 ? `Unstable at this sample time. Sample faster than every ${fmt(longest)} s.` : 'Unstable, however fast the controller samples.' };
+        d = { tone: 'bad', text: Number.isNaN(longest) ? 'Unstable at this sample time.' : longest > 0 ? `Unstable at this sample time. Sample faster than every ${fmt(longest)} s.` : 'Unstable, however fast the controller samples.' };
       } else if (!stable) {
         const re = maxRe(poles);
         d = off
@@ -152,7 +169,7 @@ export function pidView(store: Store): View {
           ['Gain margin', stable ? (mg.gainMargin === Infinity ? 'No limit' : `× ${fmt(mg.gainMargin)}`) : '–', 'How far the loop gain can change before the loop turns unstable'],
           ['Phase margin', stable ? withUnit(mg.phaseMargin, '°') : '–', 'Extra phase lag the loop can take'],
           ['Sensitivity peak', stable ? fmt(mg.ms) : '–', 'Below 2 is robust'],
-          ...(sampling ? [['Longest sample time', longest === Infinity ? 'No limit' : longest > 0 ? withUnit(longest, 's') : '–', 'Slower sampling than this makes the loop unstable'] as [string, string, string]] : []),
+          ...(sampling ? [['Longest sample time', Number.isNaN(longest) ? '…' : longest === Infinity ? 'No limit' : longest > 0 ? withUnit(longest, 's') : '–', 'Slower sampling than this makes the loop unstable'] as [string, string, string]] : []),
           ['Peak control', fmt(run.u.reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 'Largest control signal in the plot'],
           ...(n && stable ? [['Shake from noise', fmt(rmsDifference(run, clean)), 'Typical size (RMS) of the noise in the control signal'] as [string, string, string]] : []),
         ])),

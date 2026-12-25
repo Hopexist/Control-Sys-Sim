@@ -126,7 +126,7 @@ test('compare: optimizes, scores, and hands gains to the PID tool', async ({ pag
   await page.goto('/#tab=compare');
   await expect(verdict(page)).toContainText('Optimization cuts ITAE', { timeout: 30000 });
   await expect(page.locator('.scores tbody tr').first().locator('td')).toHaveCount(4);
-  await page.getByRole('button', { name: 'Use Optimized gains in the PID tool' }).click();
+  await page.getByRole('button', { name: 'Use gains from Optimized in the PID tool' }).click();
   await expect(tab(page, 'PID')).toHaveAttribute('aria-selected', 'true');
   await expect(verdict(page)).toContainText('Stable. Settles');
 });
@@ -276,3 +276,12 @@ for (const [name, guide] of Object.entries(GUIDES)) {
     }
   });
 }
+
+test('pid: the longest sample time also appears for a plant where the search is slow', async ({ page }) => {
+  await page.goto('/#den=(s%2B1)^8&kp=1&ki=0.2&kd=0.5&ts=0.05');
+  await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('1.1');
+  const limit = page.locator('dl div', { hasText: 'Longest sample time' }).locator('dd');
+  await expect(limit).toHaveText(/^\d.* s$/);
+  await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('1');
+  await expect(limit).toHaveText('3.13 s');
+});

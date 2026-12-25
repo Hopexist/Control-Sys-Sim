@@ -1,5 +1,5 @@
 import { sampleAt } from '../engine/simulate';
-import { fmt, h, svg } from './dom';
+import { fmt, h, scroller, svg } from './dom';
 
 export interface Series {
   id: string;
@@ -68,11 +68,11 @@ export class LineChart {
   private overlay = svg('g');
 
   constructor(title: string, private readonly unit: string, private readonly className = '') {
-    this.root = svg('svg', { role: 'img', tabindex: 0, 'aria-roledescription': 'plot' });
+    this.root = svg('svg', { role: 'img', 'aria-label': title, tabindex: 0, 'aria-roledescription': 'plot' });
     this.tip = h('div', { class: 'tip', hidden: true });
     this.legend = h('ul', { class: 'legend' });
     this.box = h('div', { class: `paper ${this.className}` }, this.root, this.tip);
-    this.el = h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title), this.legend), this.box);
+    this.el = h('figure', { class: 'chart' }, h('figcaption', {}, h('h2', {}, title), this.legend), this.box);
     new ResizeObserver(() => this.schedule()).observe(this.box);
     this.root.addEventListener('pointermove', (e) => this.point(e));
     this.root.addEventListener('pointerdown', (e) => this.point(e));
@@ -289,7 +289,7 @@ function trace(s: Series, x: (t: number) => number, y: (v: number) => number, W:
 export function dataTable(
   getColumns: () => { name: string; t: ArrayLike<number>; y: ArrayLike<number> }[], tMax: () => number, logFrom?: () => number, tFrom = () => 0,
 ): HTMLElement {
-  const holder = h('div', { class: 'scroll' });
+  const holder = scroller('Data table');
   const grid = (rows: number) => {
     const cols = getColumns();
     const body = Array.from({ length: rows + 1 }, (_, i) => {

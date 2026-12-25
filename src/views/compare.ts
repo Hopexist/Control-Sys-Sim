@@ -3,7 +3,7 @@ import { describeVariation } from '../engine/robust';
 import { type TF } from '../engine/tf';
 import { FILTER_N, type State, type Store } from '../state';
 import { LineChart, dataTable, penKey } from '../ui/chart';
-import { fmt, h, withUnit } from '../ui/dom';
+import { fmt, h, scroller, withUnit } from '../ui/dom';
 import { segmented, select, slider } from '../ui/fields';
 import { METHODS } from '../ui/methods';
 import { setVerdict, type Tone } from '../ui/readout';
@@ -42,7 +42,7 @@ export function compareView(store: Store): View {
   const yChart = new LineChart('Step, then a load disturbance', '', 'tall');
   const uChart = new LineChart('Control signal', '', 'short');
   const status = h('div', { class: 'status' });
-  const tableSlot = h('div', { class: 'scroll' });
+  const tableSlot = scroller('Scores');
   let result: CompareResult | null = null;
   const good = () => (result?.candidates.filter((c): c is Good => c.ok) ?? []);
   const robust = h('section', { class: 'stack' });
@@ -187,7 +187,7 @@ function robustness(r: CompareResult, q: CompareRequest, charts: LineChart[]): N
       row('Worst overshoot', (c) => worst(c.spread.worstOvershoot, ' %')),
       row('Hardest plant', (c) => h('span', { class: 'why' }, describeVariation(c.spread.worst, q.plant)))));
   return [h('div', {}, h('h2', {}, 'When the plant is not what you modelled'), h('p', { class: 'note-text' }, intro)),
-    ...(pct === 0 ? [] : [grid, h('div', { class: 'scroll' }, table)])];
+    ...(pct === 0 ? [] : [grid, scroller('Robustness scores', table)])];
 }
 
 function scoreTable(r: CompareResult, q: CompareRequest, store: Store): HTMLElement {
@@ -218,7 +218,7 @@ function scoreTable(r: CompareResult, q: CompareRequest, store: Store): HTMLElem
         !c.ok ? h('span', { class: 'why' }, `Not available: ${c.reason}.`)
         : c.id === 'mine' ? h('span', { class: 'why' }, c.stable ? 'Set in the PID tool' : 'Unstable')
         : h('button', {
-          type: 'button', 'aria-label': `Use ${meta(c.id).name} gains in the PID tool`,
+          type: 'button', 'aria-label': `Use gains from ${meta(c.id).name} in the PID tool`,
           onclick: () => store.set({
             tab: 'pid', filter: FILTER_N, kp: Number(c.pid.kp.toPrecision(3)), ki: Number(c.pid.ki.toPrecision(3)), kd: Number(c.pid.kd.toPrecision(3)),
           }),

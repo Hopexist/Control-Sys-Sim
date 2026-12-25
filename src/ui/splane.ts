@@ -33,13 +33,13 @@ export class SPlane {
   private heldExtent = 0;
 
   constructor(title: string, private readonly onPick?: (s: Complex) => void, onHandle?: (id: string, s: Complex) => void) {
-    this.root = svg('svg', { role: 'img' });
+    this.root = svg('svg', { role: 'img', 'aria-label': title });
     this.box = h('div', { class: `paper splane${onPick ? ' pickable' : ''}` }, this.root, zoomButtons((f) => {
       this.zoom = Math.max(0.25, Math.min(64, this.zoom * f));
       this.schedule();
     }));
     this.el = h('figure', { class: 'chart' },
-      h('figcaption', {}, h('h3', {}, title), h('ul', { class: 'legend' },
+      h('figcaption', {}, h('h2', {}, title), h('ul', { class: 'legend' },
         h('li', {}, icon('pole'), 'Open-loop pole'), h('li', {}, icon('zero'), 'Zero'), h('li', {}, icon('closed'), 'Closed-loop pole'))), this.box);
     new ResizeObserver(() => this.schedule()).observe(this.box);
     if (onPick) {

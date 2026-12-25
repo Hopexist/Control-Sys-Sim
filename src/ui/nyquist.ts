@@ -19,7 +19,7 @@ let clipId = 0;
 export class NyquistPlot {
   readonly el: HTMLElement;
   private readonly box: HTMLElement;
-  private readonly root = svg('svg', { role: 'img' });
+  private readonly root = svg('svg', { role: 'img', 'aria-label': 'Nyquist curve' });
   private readonly clip = `nclip-${++clipId}`;
   private data: NyquistData | null = null;
   private zoom = 1;
@@ -30,7 +30,7 @@ export class NyquistPlot {
       this.zoom = Math.max(1 / 64, Math.min(64, this.zoom * f));
       this.schedule();
     }));
-    this.el = h('figure', { class: 'chart' }, h('figcaption', {}, h('h3', {}, title)), this.box);
+    this.el = h('figure', { class: 'chart' }, h('figcaption', {}, h('h2', {}, title)), this.box);
     new ResizeObserver(() => this.schedule()).observe(this.box);
   }
 
