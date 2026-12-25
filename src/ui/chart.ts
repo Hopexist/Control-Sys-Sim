@@ -11,11 +11,17 @@ export interface Series {
   dash?: string;
   /** Draw a fine line, for a background trace. */
   thin?: boolean;
+  /** Draw a dot for each value, for recorded data. */
+  dots?: boolean;
 }
 
 export interface ChartData {
   series: Series[];
   tMax: number;
+  /** Start of the time axis, if it is not zero. */
+  tFrom?: number;
+  /** Fit the vertical range to the data, without forcing zero into view. */
+  free?: boolean;
   /** Logarithmic frequency axis from this value to tMax, in place of time from zero. */
   logFrom?: number;
   /** Fixed spacing for the vertical ticks, such as 90 for degrees. */
@@ -78,7 +84,7 @@ export class LineChart {
       if (dir) {
         e.preventDefault();
         const { from, to, at } = this.scale(this.data);
-        const now = this.cursor === null ? 0 : (from(this.cursor) * 100);
+        const now = this.cursor === null ? 0 : from(this.cursor) * 100;
         this.moveTo(at(Math.max(to[0], Math.min(to[1], (now + dir * (e.shiftKey ? 10 : 1)) / 100))));
       } else if (e.key === 'Escape') this.moveTo(null);
     });
@@ -87,10 +93,11 @@ export class LineChart {
   /** Conversions between axis values and the fraction of the axis they sit at. */
   private scale(d: ChartData) {
     const a = d.logFrom;
+    const t0 = d.tFrom ?? 0;
     const r = a ? Math.log(d.tMax / a) : 0;
     return {
-      from: (t: number) => (a ? Math.log(t / a) / r : t / d.tMax),
-      at: (f: number) => (a ? a * Math.exp(f * r) : f * d.tMax),
+      from: (t: number) => (a ? Math.log(t / a) / r : (t - t0) / (d.tMax - t0)),
+      at: (f: number) => (a ? a * Math.exp(f * r) : t0 + f * (d.tMax - t0)),
       to: [0, 1] as const,
     };
   }
@@ -124,7 +131,7 @@ export class LineChart {
       lo = Math.min(lo, c);
       hi = Math.max(hi, c);
     };
-    if (!d.logFrom) see(0);
+    if (!d.logFrom && !d.free) see(0);
     d.spans?.forEach((s) => (see(s.y0), see(s.y1)));
     d.refs?.forEach((r) => see(r.y));
     d.series.forEach((s) => {
@@ -134,7 +141,7 @@ export class LineChart {
     if (d.yRange) [lo, hi] = d.yRange;
     else {
       const pad = (hi - lo) * 0.07;
-      if (lo < 0) lo -= pad;
+      if (lo < 0 || d.free) lo -= pad;
       hi += pad;
     }
 
@@ -151,7 +158,7 @@ export class LineChart {
     const y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
     this.map = { x, y, inv: (px) => at(Math.max(0, Math.min(1, (px - L) / (W - L - R)))) };
     const decades = d.logFrom ? Array.from({ length: Math.round(Math.log10(d.tMax / d.logFrom)) + 1 }, (_, i) => Number((d.logFrom! * 10 ** i).toPrecision(6))) : [];
-    const xt = d.logFrom ? decades : ticks(0, d.tMax, Math.max(3, Math.round((W - L) / 90)));
+    const xt = d.logFrom ? decades : ticks(d.tFrom ?? 0, d.tMax, Math.max(3, Math.round((W - L) / 90)));
     const xFine = d.logFrom
       ? decades.slice(0, -1).flatMap((v) => [2, 3, 4, 5, 6, 7, 8, 9].map((m) => v * m))
       : null;
@@ -167,7 +174,7 @@ export class LineChart {
     const vline = (px: number) => `M${px.toFixed(1)} ${T}V${H - B}`;
     const hline = (py: number) => `M${L} ${py.toFixed(1)}H${W - R}`;
     const g = [
-      svg('path', { class: 'rule-fine', d: (xFine ?? fine(xt, 0, d.tMax)).map((t) => vline(x(t))).join('') + (d.logFrom ? [] : fine(yt, lo, hi)).map((v) => hline(y(v))).join('') }),
+      svg('path', { class: 'rule-fine', d: (xFine ?? fine(xt, d.tFrom ?? 0, d.tMax)).map((t) => vline(x(t))).join('') + (d.logFrom ? [] : fine(yt, lo, hi)).map((v) => hline(y(v))).join('') }),
       svg('path', { class: 'rule', d: xt.map((t) => vline(x(t))).join('') + yt.map((v) => hline(y(v))).join('') }),
       ...(lo <= 0 && hi >= 0 ? [svg('path', { class: 'axis', d: hline(y(0)) })] : []),
       ...yt.map((v) => svg('text', { class: 'tick', x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, fmt(v))),
@@ -178,7 +185,7 @@ export class LineChart {
     const marks = svg('g', { 'clip-path': `url(#${this.clip})` });
     for (const e of d.events ?? []) {
       g.push(svg('path', { class: 'ref', d: vline(x(e.t)) }));
-      labels.push(svg('text', { class: 'note', x: x(e.t) + 6, y: H - B - 7 }, e.label));
+      labels.push(svg('text', { class: 'note', x: x(e.t) + 6, y: d.free ? T + 15 : H - B - 7 }, e.label));
     }
     for (const r of d.refs ?? []) {
       g.push(svg('path', { class: 'ref', d: hline(y(r.y)) }));
@@ -192,7 +199,7 @@ export class LineChart {
       marks.append(svg('path', { class: 'band', d: `M${up.join('L')}L${down.join('L')}Z`, style: `fill:var(${pen})` }));
     }
     for (const s of d.series) {
-      marks.append(svg('path', { class: s.thin ? 'trace thin' : 'trace', d: trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
+      marks.append(svg('path', { class: s.dots ? 'trace dots' : s.thin ? 'trace thin' : 'trace', d: s.dots ? dots(s, x, y) : trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
     }
     for (const s of d.spans ?? []) {
       const [px, a, b] = [x(s.t), y(s.y0), y(s.y1)];
@@ -245,10 +252,14 @@ export class LineChart {
   }
 }
 
-const key = (s: { pen: string; dash?: string }) =>
+const key = (s: { pen: string; dash?: string; dots?: boolean }) =>
   svg('svg', { class: 'key', viewBox: '0 0 20 8', 'aria-hidden': 'true' },
-    svg('path', { d: 'M1 4H19', style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
+    svg('path', { d: s.dots ? 'M4 4h0M10 4h0M16 4h0' : 'M1 4H19', class: s.dots ? 'dots' : undefined, style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
 export { key as penKey };
+
+/** One round dot per value: a line of no length with round ends. */
+const dots = (s: Series, x: (t: number) => number, y: (v: number) => number) =>
+  Array.from(s.t, (t, i) => `M${x(t).toFixed(1)} ${y(s.y[i]).toFixed(1)}h0`).join('');
 
 /** Path that keeps the extremes of every pixel column, so no spike is lost. */
 function trace(s: Series, x: (t: number) => number, y: (v: number) => number, W: number, H: number): string {
@@ -276,14 +287,14 @@ function trace(s: Series, x: (t: number) => number, y: (v: number) => number, W:
 
 /** The plotted values as a table, plus a CSV of every sample. */
 export function dataTable(
-  getColumns: () => { name: string; t: ArrayLike<number>; y: ArrayLike<number> }[], tMax: () => number, logFrom?: () => number,
+  getColumns: () => { name: string; t: ArrayLike<number>; y: ArrayLike<number> }[], tMax: () => number, logFrom?: () => number, tFrom = () => 0,
 ): HTMLElement {
   const holder = h('div', { class: 'scroll' });
   const grid = (rows: number) => {
     const cols = getColumns();
     const body = Array.from({ length: rows + 1 }, (_, i) => {
       const a = logFrom?.();
-      const t = a ? a * Math.pow(tMax() / a, i / rows) : (tMax() * i) / rows;
+      const t = a ? a * Math.pow(tMax() / a, i / rows) : tFrom() + ((tMax() - tFrom()) * i) / rows;
       return [t, ...cols.map((c) => sampleAt(c.t, c.y, t))];
     });
     return { head: [logFrom ? 'Frequency (rad/s)' : 'Time (s)', ...cols.map((c) => c.name)], body };

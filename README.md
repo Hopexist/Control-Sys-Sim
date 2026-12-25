@@ -9,6 +9,7 @@ Design a feedback loop in the browser and see its step response as you change it
 | **Root locus** | Drag a closed-loop pole to set the gain, and the pole and zero of a lead–lag compensator. Lists asymptotes, breakaway points and axis crossings. |
 | **Frequency** | Bode and Nyquist plots with the margins marked, bandwidth, delay margin and a Nyquist count of unstable poles. |
 | **Compare tuning** | Runs Ziegler–Nichols, a second rule (SIMC, Cohen–Coon or Tyreus–Luyben), numerical optimization and your own gains on the same test, and scores them. Then repeats the test on plants that differ from the model. |
+| **Fit data** | Fits a first-order model with dead time to a recorded step, pasted as CSV, with uncertainty ranges. The model can then be the plant in the other tools. |
 
 Enter a plant as an expression such as `(s+1)^3` or as coefficients such as `1 3 3 1`, with optional dead time. The address bar holds the whole design, so a link shares it.
 

@@ -14,8 +14,8 @@
 | 4 | Measurement noise and filter | Done |
 | 5 | Lead–lag in root locus | Done |
 | 6 | Discrete-time PID | Done |
-| 7 | Fit a model to step data | In progress |
-| 8 | Explanations and worked examples | |
+| 7 | Fit a model to step data | Done |
+| 8 | Explanations and worked examples | In progress |
 | 9 | Accessibility and speed | |
 
 ## What "done" means
@@ -27,6 +27,7 @@
 5. **Lead–lag compensator.** The root-locus tool offers a compensator with one zero and one pole that can be dragged on the plot or set by sliders. It says whether the result is lead or lag, and how much phase it adds. The locus matches python-control.
 6. **Discrete-time PID.** The PID tool can run the controller at a sample time. The output between samples is exact. The tool shows the largest stable sample time. Results match SciPy's exact discretization.
 7. **Fit a model to step data.** The reader pastes CSV with time and output, and gives the size of the input step. The tool fits gain, time constant and dead time, plots data against model, says how good the fit is, and can use the model as the plant. Bad input gets a message that says what to fix. The fit recovers known plants, also from noisy data, and agrees with SciPy.
+8. **Explanations and worked examples.** Each of the six tools has a short text on what it shows and how to read it, and one worked example with steps to try. A button loads the example. Every number in an example is checked by a test against the engine, so the text cannot go stale.
 
 ## Decisions
 
@@ -42,3 +43,7 @@
 - The sampled PID uses backward differences for integral and derivative, holds its output between samples, and has no computing delay. The plant is propagated exactly by matrix exponentials.
 - Stability of the sampled loop is a Nyquist count around the unit circle. It stays cheap with long dead time, where the state matrix would be large.
 - Sampling belongs to the PID tool only. The other tools treat the controller as continuous.
+- The fit solves gain and starting level directly for each time constant and dead time, so only two values need a search. A grid finds the start, so there is no initial guess to get wrong.
+- The recording is not in the link. It would make the link too long, and it may be private.
+- Using a fitted model sets PI gains by SIMC, because the old gains belong to another plant.
+- With six tools, the tabs wrap to two rows on a phone. A scrolling row would hide the last one.

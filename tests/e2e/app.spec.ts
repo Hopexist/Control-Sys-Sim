@@ -156,7 +156,7 @@ test('keyboard moves between tools and along the plot', async ({ page }) => {
 });
 
 test('nothing overflows the page in any tool', async ({ page }) => {
-  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=locus&shape=lead', '#ts=0.5', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=locus&shape=lead', '#ts=0.5', '#tab=fit', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
     await page.goto('/');
     await page.goto(`/${hash}`);
     await expect(verdict(page)).toBeVisible();
@@ -223,4 +223,34 @@ test('pid: a slow sample time makes the loop unstable, and the tool names the li
   await expect(verdict(page)).toContainText(`Sample faster than every ${limit} s`);
   await ts.fill('0');
   await expect(page.getByText('Longest sample time')).toHaveCount(0);
+});
+
+test('fit data: the example gives a model that the PID tool can use', async ({ page }) => {
+  await page.goto('/');
+  await tab(page, 'Fit data').click();
+  await expect(verdict(page)).toContainText('The model explains');
+  await page.getByRole('button', { name: 'Use this model as the plant' }).click();
+  await expect(tab(page, 'PID')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('textbox', { name: 'Plant denominator' })).toHaveValue(/^1\d\.\d+s\+1$/);
+  await expect(verdict(page)).toContainText('Stable. Settles in');
+});
+
+test('fit data: pasted rows, and messages that say what to fix', async ({ page }) => {
+  await page.goto('/#tab=fit');
+  const box = page.getByRole('textbox', { name: 'Recorded data as CSV' });
+  await page.getByRole('button', { name: 'Clear the data' }).click();
+  await expect(box).toBeFocused();
+  await expect(box).toHaveValue('');
+  await expect(verdict(page)).toContainText('No model yet. Paste rows');
+  await expect(page.getByRole('button', { name: 'Use this model as the plant' })).toBeDisabled();
+  await box.fill('0,1\n1,x');
+  await expect(page.locator('.error', { hasText: 'Row 2: “x” is not a number.' })).toBeVisible();
+  // Gain 3, time constant 4 s, dead time 1 s, input step of 2 at t = 100 s.
+  const rows = Array.from({ length: 60 }, (_, i) => `${98 + i / 2};${String(7 + (i / 2 > 3 ? 6 * (1 - Math.exp(-(i / 2 - 3) / 4)) : 0)).replace('.', ',')}`);
+  await box.fill(rows.join('\n').replace(/^(\d+)\.5;/gm, '$1,5;'));
+  await page.getByRole('textbox', { name: 'Time of the step' }).fill('100');
+  await page.getByRole('textbox', { name: 'Change of the input' }).fill('2');
+  await expect(verdict(page)).toContainText('explains 100 % of the movement: gain 3, time constant 4 s, dead time 1 s.');
+  await page.getByRole('textbox', { name: 'Change of the input' }).fill('0');
+  await expect(page.locator('.error', { hasText: 'It cannot be 0' })).toBeVisible();
 });

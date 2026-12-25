@@ -125,6 +125,8 @@ button.quiet { border-color: transparent; font-weight: 400; padding: 7px 10px; }
 .key path { fill: none; stroke-width: 2.5; }
 .legend .key[viewBox='0 0 14 14'] { width: 14px; height: 14px; }
 
+.loop.open { padding-bottom: 20px; }
+
 /* Fields */
 .plant-bar { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1fr 1.4fr 130px; gap: 4px 16px; align-items: start; padding: 14px 18px; background: var(--panel); border-radius: 3px; }
 .plant-bar .note-text { grid-column: 2 / -1; }
@@ -173,6 +175,11 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .segmented input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
 .formula { font-family: var(--math) !important; font-size: 17px !important; line-height: 1.25 !important; }
 
+.recording textarea { height: 190px; font-variant-numeric: tabular-nums; }
+.main-action { background: var(--accent); color: var(--on-accent); }
+.main-action:disabled { background: transparent; }
+.main-action:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--bench); }
+
 .matrices textarea { word-spacing: 0.6em; font-variant-numeric: tabular-nums; }
 .matrices .field { display: grid; grid-template-columns: 24px 1fr; align-items: center; }
 .matrices .error { grid-column: 2; }
@@ -189,6 +196,7 @@ main:focus { outline: none; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .pair .readouts { grid-template-columns: 1fr; }
 .stale { opacity: 0.35; }
+.stale-plots .chart, .stale-plots .readouts, .stale-plots .data { opacity: 0.35; }
 .chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-bottom: 6px; }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; }
 .legend li { display: flex; align-items: center; }
@@ -205,6 +213,8 @@ main:focus { outline: none; }
 .axis { stroke: var(--line); stroke-width: 1.25; }
 .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .trace { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.trace.dots { stroke-width: 5; }
+.key path.dots { stroke-width: 5; stroke-linecap: round; }
 .trace.thin { stroke-width: 1; opacity: 0.8; }
 .span { stroke: var(--ink); stroke-width: 2; }
 .arrow { fill: var(--pen-mine) !important; }
@@ -269,8 +279,8 @@ thead th { white-space: nowrap; }
   #app { padding: 0 14px 40px; }
   header { gap: 6px 12px; padding: 12px 0; }
   h1 { flex: 1 1 100%; }
-  [role='tablist'] { order: 3; flex: 1 1 100%; }
-  [role='tab'] { flex: 1 0 auto; padding: 9px 7px; font-size: 13px; }
+  [role='tablist'] { order: 3; flex: 1 1 100%; flex-wrap: wrap; }
+  [role='tab'] { flex: 1 0 30%; padding: 9px 7px; font-size: 13px; }
   .actions { margin-left: -10px; }
   .loop { padding-top: 6px; }
   .signal { font-size: 20px; padding: 0 4px; }
@@ -293,7 +303,6 @@ thead th { white-space: nowrap; }
   .plots > *, .controls { order: 3; }
   .plots > .lead { order: 1; position: sticky; top: 0; z-index: 2; background: var(--bench); padding: 8px 0; }
   .controls { order: 2; }
-  [role='tablist'] { overflow-x: auto; }
   .wide { display: none; }
   .lead .tall, .lead .splane { height: 230px; }
   .status { min-height: 0; }

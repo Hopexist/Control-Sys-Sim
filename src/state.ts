@@ -24,7 +24,7 @@ export const PRESETS: Preset[] = [
 
 /** Flat and made of primitives, so that it maps directly onto a shareable URL. */
 export const DEFAULTS = {
-  tab: 'pid' as 'pid' | 'ss' | 'locus' | 'freq' | 'compare',
+  tab: 'pid' as 'pid' | 'ss' | 'locus' | 'freq' | 'compare' | 'fit',
   preset: 'lags',
   num: '1',
   den: '(s+1)^3',
@@ -77,7 +77,7 @@ export const DEFAULTS = {
 export type State = typeof DEFAULTS;
 
 const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
-  tab: ['pid', 'ss', 'locus', 'freq', 'compare'],
+  tab: ['pid', 'ss', 'locus', 'freq', 'compare', 'fit'],
   view: ['loop', 'plant'],
   second: ['tl', 'cc', 'simc'],
   preset: [...PRESETS.map((p) => p.id), 'custom'],

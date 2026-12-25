@@ -30,7 +30,20 @@ function pidLaw(s: State): HTMLElement {
 export class Diagram {
   readonly el = h('section', { class: 'loop', 'aria-label': 'Block diagram of the loop' });
 
+  /** A step into a model with no feedback around it. */
+  openLoop({ model, size }: { model: TF | null; size: number }) {
+    this.el.setAttribute('aria-label', 'Block diagram of the step test');
+    this.el.classList.remove('with-feedback', 'tight');
+    this.el.classList.add('open');
+    this.el.replaceChildren(
+      signal('u'), wire('stub'), block('Input step', h('span', { class: 'math' }, Number.isFinite(size) && size !== 0 ? fmt(size) : '?')),
+      wire(), block('Fitted model', model ? tfNode(model) : h('span', { class: 'math' }, '?')), wire(), signal('y'),
+    );
+  }
+
   update(s: State, plant: TF) {
+    this.el.setAttribute('aria-label', 'Block diagram of the loop');
+    this.el.classList.remove('open');
     const g = () => block('Plant', tfNode(plant));
     const sum = h('span', { class: 'sum' }, h('span', { class: 'plus' }, '+'), h('span', { class: 'minus' }, '−'));
     let forward: Node[];

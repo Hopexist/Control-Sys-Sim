@@ -19,7 +19,7 @@ Vite allows one preview server per project. Stop a running `npm run preview` bef
 
 ## Layout
 
-- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `frequency`, `sampled`, `leadlag`, `noise`, `tuning` → `robust` → `compare`.
+- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `frequency`, `sampled`, `leadlag`, `noise`, `fit`, `tuning` → `robust` → `compare`.
 - `src/state.ts` holds one flat state object of primitives, the presets, and the URL encoding.
 - `src/ui/` holds charts, form fields, the block diagram and number formatting.
 - `src/views/` has one file per tool. A view builds its DOM once and then only updates it in `update(state, plant)`.

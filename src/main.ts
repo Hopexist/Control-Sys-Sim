@@ -9,6 +9,7 @@ import { Diagram } from './ui/diagram';
 import { h } from './ui/dom';
 import { entry, select } from './ui/fields';
 import { compareView } from './views/compare';
+import { fitView } from './views/fit';
 import { frequencyView } from './views/frequency';
 import { locusView } from './views/locus';
 import { pidView } from './views/pid';
@@ -21,6 +22,7 @@ const TABS: { id: State['tab']; name: string; make: (s: Store) => View }[] = [
   { id: 'locus', name: 'Root locus', make: locusView },
   { id: 'freq', name: 'Frequency', make: frequencyView },
   { id: 'compare', name: 'Compare tuning', make: compareView },
+  { id: 'fit', name: 'Fit data', make: fitView },
 ];
 
 const store = new Store(decodeState(location.hash));
@@ -109,7 +111,7 @@ function render() {
   if (read.plant) plant = read.plant;
   for (const [name, f] of Object.entries({ num, den, delay })) f.fail(read.error && read.field === name ? read.error : null);
   [preset, num, den, delay].forEach((f) => f.sync(s));
-  plantBar.hidden = s.tab === 'ss' && s.source !== 'plant';
+  plantBar.hidden = s.tab === 'fit' || (s.tab === 'ss' && s.source !== 'plant');
 
   TABS.forEach((t, i) => {
     tabs[i].setAttribute('aria-selected', String(t.id === s.tab));
@@ -125,8 +127,9 @@ function render() {
     workspace.replaceChildren(view.plots, view.controls);
     workspace.setAttribute('aria-labelledby', `tab-${s.tab}`);
   }
-  diagram.update(s, plant);
   view.update(s, plant);
+  if (view.diagram) diagram.openLoop(view.diagram());
+  else diagram.update(s, plant);
 }
 
 store.subscribe(() => {

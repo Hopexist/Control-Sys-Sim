@@ -8,7 +8,7 @@ import pathlib
 import control as ct
 import numpy as np
 from scipy import signal
-from scipy.optimize import brentq
+from scipy.optimize import brentq, curve_fit
 
 here = pathlib.Path(__file__).parent.parent / "tests/unit"
 loops = json.loads((here / "reference.json").read_text())["loops"]
@@ -117,6 +117,38 @@ for name, r in loops.items():
         radius, y, u = sampled(r["num"], r["den"], r["delay"], r["pid"], h, 60)
         runs.append({"h": h, "radius": float(radius), "y": y, "u": u})
     out["sampled"][name] = {"longest": float(brentq(lambda h: f(h) - 1, grid[first - 1], grid[first], xtol=1e-10)), "runs": runs}
+
+# Fit of a first-order model with dead time to recorded steps, by SciPy's curve_fit from many starts.
+def fopdt(t, k, tau, delay, base):
+    s = np.maximum(t - delay, 0)
+    return base + k * (1 - np.exp(-s / tau))
+
+
+rng = np.random.default_rng(7)
+out["fit"] = []
+even = np.arange(0, 60.5, 1.0)
+for name, t, at, du, noise, y in [
+    ("noisy heater", even, 5, 10, 0.2, lambda t: 20 + 10 * fopdt(t, 2, 10, 2, 0)),
+    ("falls", even, 0, -4, 0.1, lambda t: 5 - 4 * fopdt(t, 1.5, 8, 3.3, 0)),
+    ("uneven times", np.sort(rng.uniform(0, 40, 80)), 3.7, 2, 0.05, lambda t: 1 + 2 * fopdt(t, 0.8, 4, 1.6, 0)),
+    ("two lags", even, 0, 1, 0.01, lambda t: np.where(t > 0, 1 - (9 * np.exp(-t / 9) - 4 * np.exp(-t / 4)) / 5, 0)),
+    ("stops early", np.arange(0, 12, 0.25), 1, 1, 0.01, lambda t: fopdt(t, 3, 10, 2, 0)),
+]:
+    data = np.round(y(t - at) + noise * rng.standard_normal(len(t)), 5)
+    best = None
+    span = t[-1] - at
+    for tau0 in np.geomspace(span / 50, span * 3, 8):
+        for d0 in np.linspace(0.01, 0.4, 14) * span:
+            try:
+                p, cov = curve_fit(fopdt, t - at, data, [np.ptp(data) * np.sign(du), tau0, d0, data[0]], maxfev=4000, ftol=1e-13, xtol=1e-13)
+            except RuntimeError:
+                continue
+            sse = float(np.sum((fopdt(t - at, *p) - data) ** 2))
+            if p[1] > 0 and p[2] > 0 and (best is None or sse < best[0]):
+                best = (sse, p, np.sqrt(np.diag(cov)))
+    sse, p, sd = best
+    out["fit"].append({"name": name, "t": t.tolist(), "y": data.tolist(), "at": at, "du": du, "sse": sse,
+                       "params": [p[0] / du, p[1], p[2], p[3]], "se": [sd[0] / abs(du), sd[1], sd[2], sd[3]]})
 
 (here / "reference-extra.json").write_text(json.dumps(out, indent=1) + "\n")
 print("wrote", list(out))
