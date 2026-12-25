@@ -149,6 +149,21 @@ export function simulateLoop(o: LoopOptions): LoopResult {
   };
 }
 
+/** Linear interpolation of samples; NaN past the end. */
+export function sampleAt(t: ArrayLike<number>, y: ArrayLike<number>, x: number): number {
+  const n = t.length;
+  if (n === 0 || x > t[n - 1] * (1 + 1e-9)) return NaN;
+  let a = 0;
+  let b = n - 1;
+  while (b - a > 1) {
+    const m = (a + b) >> 1;
+    if (t[m] <= x) a = m;
+    else b = m;
+  }
+  const w = t[b] === t[a] ? 0 : (x - t[a]) / (t[b] - t[a]);
+  return y[a] + Math.max(0, Math.min(1, w)) * (y[b] - y[a]);
+}
+
 /** Unit step response of the plant alone. */
 export function stepPlant(g: TF, duration: number, minSteps = 2000): { t: Float64Array; y: Float64Array } {
   // Zero feedback gain with a unit input disturbance is exactly an open-loop step.

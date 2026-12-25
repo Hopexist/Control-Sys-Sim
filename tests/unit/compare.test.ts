@@ -7,7 +7,7 @@ import { headline } from '../../src/views/compare';
 
 const base: Omit<CompareRequest, 'plant'> = {
   mine: { kp: 1, ki: 0.1, kd: 0, n: 10 }, structure: 'PID', znRule: 'ultimate', criterion: 'ITAE', goal: 'both',
-  maxMs: 1.8, maxU: 0, derivativeOnMeasurement: true,
+  maxMs: 1.8, maxU: 0, derivativeOnMeasurement: true, spread: 0.2,
 };
 const get = (r: ReturnType<typeof compareTunings>, id: string) => r.candidates.find((c) => c.id === id)!;
 
@@ -19,6 +19,10 @@ describe('comparison', () => {
       const opt = get(r, 'opt');
       expect(opt.ok && opt.stable).toBe(true);
       expect(headline(r, q).text).toMatch(/Ziegler–Nichols|Optimization/);
+      for (const c of r.candidates) {
+        // The nominal plant is one of the cases, so the worst can never beat it.
+        if (c.ok && c.stable) expect(c.spread.worstScore).toBeGreaterThanOrEqual(c.scores.score * 0.995);
+      }
       if (opt.ok) expect(Math.abs(1 - opt.y[opt.y.length - 1])).toBeLessThan(0.05);
     }, 30000);
   }

@@ -1,5 +1,7 @@
 import { autoDuration, simulateLoop, stepMetrics } from './simulate';
-import { type PID, type TF, closedLoopPoles, isStable, margins, pidTF, series, timeScale } from './tf';
+import { isLoopStable } from './frequency';
+import { type Spread, spreadTest } from './robust';
+import { type PID, type TF, margins, pidTF, series, timeScale } from './tf';
 import {
   type Criterion, type Goal, type RuleResult, type Structure, criterionCost, defaultMaxU, optimize,
   scoringDisturbance, tyreusLuyben, zieglerNicholsReaction, zieglerNicholsUltimate,
@@ -18,6 +20,8 @@ export interface CompareRequest {
   /** Zero means use the default budget. */
   maxU: number;
   derivativeOnMeasurement: boolean;
+  /** Plant uncertainty as a fraction, for the robustness test. */
+  spread: number;
 }
 
 export interface Scores {
@@ -34,7 +38,7 @@ export interface Scores {
 
 export type Candidate = { id: MethodId } & (
   | { ok: false; reason: string }
-  | { ok: true; pid: PID; stable: boolean; t: Float64Array; y: Float64Array; u: Float64Array; scores: Scores }
+  | { ok: true; pid: PID; stable: boolean; t: Float64Array; y: Float64Array; u: Float64Array; scores: Scores; spread: Spread }
 );
 
 export interface CompareResult {
@@ -54,7 +58,7 @@ export function compareTunings(q: CompareRequest): CompareResult {
   const maxU = q.maxU > 0 ? q.maxU : defaultMaxU(plant);
   const zn = q.znRule === 'ultimate' ? zieglerNicholsUltimate(plant, structure) : zieglerNicholsReaction(plant, structure);
   const tl = tyreusLuyben(plant, structure);
-  const stable = (p: PID) => isStable(closedLoopPoles(series(pidTF(p), plant)));
+  const stable = (p: PID) => isLoopStable(series(pidTF(p), plant));
   const starts = [zn, tl].flatMap((r) => (r.ok && stable(r.pid) ? [r.pid] : []));
 
   const run = (duration: number) => optimize({
@@ -94,6 +98,9 @@ export function compareTunings(q: CompareRequest): CompareResult {
         overshoot: m.overshoot, settlingTime: m.settlingTime, riseTime: m.riseTime,
         loadPeak, ms: g.ms, phaseMargin: g.phaseMargin, peakU,
       },
+      spread: spreadTest({
+        plant, pid: r.pid, spread: q.spread, duration, load, criterion: q.criterion, goal: q.goal, derivativeOnMeasurement: dom,
+      }),
     };
   };
   return {

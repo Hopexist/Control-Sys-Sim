@@ -1,5 +1,5 @@
 import { type Complex, cabs, roots } from './poly';
-import { type Margins, type TF, freq, freqRange, gainCrossovers, phaseCrossovers } from './tf';
+import { type Margins, type TF, closedLoopPoles, freq, freqRange, gainCrossovers, isStable, phaseCrossovers } from './tf';
 
 const DEG = 180 / Math.PI;
 
@@ -145,6 +145,12 @@ export function nyquistCount(loop: TF): NyquistCount | null {
   const turns = Math.round(exact);
   if (!ok || Math.abs(exact - turns) > 0.1) return null;
   return { open, turns: turns || 0, closed: open - turns };
+}
+
+/** Closed-loop stability, by the exact Nyquist count where it applies. */
+export function isLoopStable(loop: TF): boolean {
+  const c = nyquistCount(loop);
+  return c ? c.closed === 0 : isStable(closedLoopPoles(loop));
 }
 
 /** Factors by which the gain can fall and rise before stability is lost: 0 and Infinity mean no limit. */

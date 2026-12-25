@@ -1,4 +1,5 @@
 import { type Candidate, type CompareRequest, type CompareResult, type MethodId, type Scores } from '../engine/compare';
+import { describeVariation } from '../engine/robust';
 import { type TF } from '../engine/tf';
 import { type State, type Store } from '../state';
 import { LineChart, dataTable, penKey } from '../ui/chart';
@@ -23,7 +24,10 @@ export function compareView(store: Store): View {
     slider(store, { key: 'maxU', label: 'Control limit', name: 'Largest control signal, zero for automatic', hint: '0 is automatic', min: 0.1, max: 1000, log: true, zero: true }),
   ];
   const budget = h('p', { class: 'note-text' });
-  const controls = h('div', { class: 'controls' }, h('h2', {}, 'Optimization'), ...fields.slice(0, 1).map((f) => f.el), ...fields.slice(2).map((f) => f.el), budget,
+  const spread = slider(store, { key: 'spread', label: 'Plant uncertainty', name: 'Plant uncertainty in percent', hint: 'Robustness test', min: 0, max: 50, zero: true, cap: 90, unit: '%' });
+  fields.push(spread);
+  const controls = h('div', { class: 'controls' }, h('h2', {}, 'Optimization'), ...fields.slice(0, 1).map((f) => f.el), ...fields.slice(2, 6).map((f) => f.el), budget,
+    h('h2', {}, 'Robustness'), spread.el,
     h('h2', {}, 'Classical rule'), fields[1].el,
     h('p', { class: 'note-text' }, 'ITAE weights the error by time, so it punishes slow tails. IAE counts all error equally. ISE punishes large errors most.'));
 
@@ -33,9 +37,11 @@ export function compareView(store: Store): View {
   const tableSlot = h('div', { class: 'scroll' });
   let result: CompareResult | null = null;
   const good = () => (result?.candidates.filter((c): c is Good => c.ok) ?? []);
+  const robust = h('section', { class: 'stack' });
+  const small = METHODS.map((m) => new LineChart(m.name, '', 'short'));
   const data = dataTable(() => good().flatMap((c) => [
     { name: `${meta(c.id).name} y`, t: c.t, y: c.y }, { name: `${meta(c.id).name} u`, t: c.t, y: c.u }]), () => (result ? 2 * result.loadAt : 1));
-  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), tableSlot, uChart.el, data);
+  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), tableSlot, uChart.el, robust, data);
 
   let worker: Worker | null = null;
   let timer = 0;
@@ -89,6 +95,7 @@ export function compareView(store: Store): View {
       summary: `Control signals. Largest peak ${fmt(u)}.`,
     });
     tableSlot.replaceChildren(scoreTable(r, q, store));
+    robust.replaceChildren(...robustness(r, q, small));
     data.dispatchEvent(new Event('refresh'));
   };
 
@@ -99,7 +106,7 @@ export function compareView(store: Store): View {
       fields.forEach((f) => f.sync(s));
       const q: CompareRequest = {
         plant, mine: pidOf(s), structure: s.structure, znRule: s.rule, criterion: s.criterion, goal: s.goal,
-        maxMs: s.maxMs, maxU: s.maxU, derivativeOnMeasurement: s.dom,
+        maxMs: s.maxMs, maxU: s.maxU, derivativeOnMeasurement: s.dom, spread: s.spread / 100,
       };
       const next = JSON.stringify(q);
       if (next === sig) return;
@@ -127,6 +134,51 @@ export function headline(r: CompareResult, q: CompareRequest): { tone: Tone; tex
   ].filter(Boolean).join(' and ');
   const why = broken ? `, but it breaks your ${broken} limit` : ', so the search missed a better tuning';
   return { tone: 'warn', text: `Ziegler–Nichols scores ${fmt(-100 * change, 2)} % lower on ${on}${why}. ${sens}${limits}` };
+}
+
+/** Small multiples on one scale, one per method, with a table of worst cases. */
+function robustness(r: CompareResult, q: CompareRequest, charts: LineChart[]): Node[] {
+  const good = r.candidates.filter((c): c is Good => c.ok);
+  if (!good.length) return [];
+  const pct = Math.round(q.spread * 100);
+  const cases = good[0].spread.cases;
+  let [lo, hi] = [0, 1.1];
+  for (const c of good) {
+    c.spread.low.forEach((v) => (lo = Math.min(lo, v)));
+    c.spread.high.forEach((v) => (hi = Math.max(hi, v)));
+  }
+  const yRange: [number, number] = [Math.max(-1.5, lo * 1.05), Math.min(3, hi * 1.05)];
+  const parts = ['gain', 'time constants', ...(q.plant.delay > 0 ? ['dead time'] : [])];
+  const intro = pct === 0
+    ? 'Raise the plant uncertainty to test each tuning on plants that differ from the model.'
+    : `Each tuning runs on ${cases} plants, with the ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]} at −${pct} %, nominal and +${pct} %. The shaded area covers every response.`;
+  const grid = h('div', { class: 'multiples' }, ...good.map((c) => {
+    const m = meta(c.id);
+    const chart = charts[METHODS.findIndex((x) => x.id === c.id)];
+    chart.update({
+      series: [
+        { id: 'n', label: 'Nominal', pen: m.pen, t: c.t, y: c.y },
+        { id: 'w', label: 'Worst case', pen: m.pen, t: c.spread.t, y: c.spread.worstY, dash: '4 4' },
+      ],
+      tMax: 2 * r.loadAt, yRange, band: { t: c.spread.t, low: c.spread.low, high: c.spread.high, pen: m.pen, label: 'All plants' },
+      refs: [{ y: 1, label: '' }],
+      summary: `${m.name} on ${c.spread.cases} plants. ${c.spread.unstable} unstable. Worst case: ${describeVariation(c.spread.worst, q.plant)}.`,
+    });
+    return chart.el;
+  }));
+  const row = (name: string, get: (c: Good) => Node | string) =>
+    h('tr', {}, h('th', { scope: 'row' }, name), ...good.map((c) => h('td', {}, get(c))));
+  const worst = (v: number, unit = '') => (v === Infinity ? 'Unstable' : `${fmt(v)}${unit}`);
+  const table = h('table', { class: 'scores' },
+    h('caption', {}, `Worst result over ${cases} plants.`),
+    h('thead', {}, h('tr', {}, h('td', {}), ...good.map((c) => h('th', { scope: 'col' }, penKey(meta(c.id)), meta(c.id).name)))),
+    h('tbody', {},
+      row('Unstable plants', (c) => (c.spread.unstable ? h('b', {}, `${c.spread.unstable} of ${cases}`) : 'None')),
+      row(`Worst ${q.criterion}`, (c) => worst(c.spread.worstScore)),
+      row('Worst overshoot', (c) => worst(c.spread.worstOvershoot, ' %')),
+      row('Hardest plant', (c) => h('span', { class: 'why' }, describeVariation(c.spread.worst, q.plant)))));
+  return [h('div', {}, h('h2', {}, 'When the plant is not what you modelled'), h('p', { class: 'note-text' }, intro)),
+    ...(pct === 0 ? [] : [grid, h('div', { class: 'scroll' }, table)])];
 }
 
 function scoreTable(r: CompareResult, q: CompareRequest, store: Store): HTMLElement {

@@ -1,3 +1,4 @@
+import { sampleAt } from '../engine/simulate';
 import { fmt, h, svg } from './dom';
 
 export interface Series {
@@ -19,6 +20,10 @@ export interface ChartData {
   yStep?: number;
   /** Vertical dimension lines from y0 to y1, used to mark margins. */
   spans?: { t: number; y0: number; y1: number; label: string; left?: boolean }[];
+  /** Shaded range between two curves. */
+  band?: { t: ArrayLike<number>; low: ArrayLike<number>; high: ArrayLike<number>; pen: string; label: string };
+  /** Fixed vertical range, for charts that must share a scale. */
+  yRange?: [number, number];
   refs?: { y: number; label: string }[];
   events?: { t: number; label: string }[];
   /** Limit the vertical range, so that a diverging trace does not flatten the rest. */
@@ -36,20 +41,6 @@ export function ticks(lo: number, hi: number, count: number): number[] {
   const out: number[] = [];
   for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(Number((i * step).toPrecision(12)));
   return out;
-}
-
-export function sampleAt(t: ArrayLike<number>, y: ArrayLike<number>, x: number): number {
-  const n = t.length;
-  if (n === 0 || x > t[n - 1] * (1 + 1e-9)) return NaN;
-  let a = 0;
-  let b = n - 1;
-  while (b - a > 1) {
-    const m = (a + b) >> 1;
-    if (t[m] <= x) a = m;
-    else b = m;
-  }
-  const w = t[b] === t[a] ? 0 : (x - t[a]) / (t[b] - t[a]);
-  return y[a] + Math.max(0, Math.min(1, w)) * (y[b] - y[a]);
 }
 
 let clipId = 0;
@@ -138,9 +129,12 @@ export class LineChart {
       for (let i = 0; i < s.y.length; i++) see(s.y[i]);
     });
     if (hi - lo < 1e-9) hi = lo + 1;
-    const pad = (hi - lo) * 0.07;
-    if (lo < 0) lo -= pad;
-    hi += pad;
+    if (d.yRange) [lo, hi] = d.yRange;
+    else {
+      const pad = (hi - lo) * 0.07;
+      if (lo < 0) lo -= pad;
+      hi += pad;
+    }
 
     const every = d.yStep ? d.yStep * Math.max(1, Math.ceil((hi - lo) / d.yStep / 8)) : 0;
     const yt = every
@@ -188,6 +182,13 @@ export class LineChart {
       g.push(svg('path', { class: 'ref', d: hline(y(r.y)) }));
       labels.push(svg('text', { class: 'note', x: W - R - 4, y: y(r.y) + (r.y < 0 ? -6 : 15), 'text-anchor': 'end' }, r.label));
     }
+    if (d.band) {
+      const { t, low, high, pen } = d.band;
+      const py = (v: number) => Math.max(-H, Math.min(2 * H, y(v))).toFixed(1);
+      const up = Array.from(t, (v, i) => `${x(v).toFixed(1)} ${py(high[i])}`);
+      const down = Array.from(t, (v, i) => `${x(v).toFixed(1)} ${py(low[i])}`).reverse();
+      marks.append(svg('path', { class: 'band', d: `M${up.join('L')}L${down.join('L')}Z`, style: `fill:var(${pen})` }));
+    }
     for (const s of d.series) {
       marks.append(svg('path', { class: 'trace', d: trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
     }
@@ -230,6 +231,10 @@ export class LineChart {
       }
       return h('div', {}, key(s), h('span', {}, s.label), h('b', {}, Number.isNaN(v) ? '–' : `${fmt(v)}${this.unit}`));
     });
+    if (d.band) {
+      const { t: bt, low, high, label } = d.band;
+      rows.push(h('div', {}, h('span', {}, label), h('b', {}, `${fmt(sampleAt(bt, low, t))} to ${fmt(sampleAt(bt, high, t))}`)));
+    }
     this.tip.replaceChildren(h('div', { class: 'tip-t' }, `${fmt(t)} ${d.logFrom ? 'rad/s' : 's'}`), ...rows);
     this.tip.hidden = false;
     const w = this.tip.offsetWidth;

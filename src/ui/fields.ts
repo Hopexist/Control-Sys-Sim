@@ -23,6 +23,8 @@ interface SliderOptions {
   unit?: string;
   hint?: string;
   signed?: boolean;
+  /** Largest value the number box accepts. */
+  cap?: number;
 }
 
 /** Slider with a number box. The box accepts values beyond the slider's ends. */
@@ -51,7 +53,7 @@ export function slider(store: Store, o: SliderOptions): Field {
   range.addEventListener('input', () => store.set({ [o.key]: sign * toValue(Number(range.value)) }));
   const accept = () => {
     const v = box.valueAsNumber;
-    const ok = Number.isFinite(v) && Math.abs(v) <= 1e6 && (o.signed || (o.zero ? v >= 0 : v > 0));
+    const ok = Number.isFinite(v) && Math.abs(v) <= (o.cap ?? 1e6) && (o.signed || (o.zero ? v >= 0 : v > 0));
     box.setAttribute('aria-invalid', String(!ok));
     if (ok) store.set({ [o.key]: v });
   };

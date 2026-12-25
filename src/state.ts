@@ -59,6 +59,8 @@ export const DEFAULTS = {
   goal: 'both' as 'both' | 'setpoint' | 'disturbance',
   maxMs: 1.8,
   maxU: 0,
+  /** Plant uncertainty in percent for the robustness test. */
+  spread: 20,
 };
 export type State = typeof DEFAULTS;
 
@@ -76,7 +78,7 @@ const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
 };
 /** Values that must be positive for the calculations to make sense. */
 const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs']);
-const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU']);
+const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread']);
 
 export function encodeState(s: State): string {
   const p = new URLSearchParams();
@@ -96,7 +98,7 @@ export function decodeState(hash: string): State {
     if (typeof def === 'number') {
       const n = Number(v);
       const ok = v.trim() !== '' && Number.isFinite(n) && Math.abs(n) <= 1e6
-        && !(POSITIVE.has(key) && n <= 0) && !(NON_NEGATIVE.has(key) && n < 0);
+        && !(POSITIVE.has(key) && n <= 0) && !(NON_NEGATIVE.has(key) && n < 0) && !(key === 'spread' && n > 90);
       if (ok) s[key] = n;
     } else if (typeof def === 'boolean') s[key] = v === 'true';
     else if (!CHOICES[key as keyof State] || CHOICES[key as keyof State]!.includes(v)) s[key] = v.slice(0, 400);

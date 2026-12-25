@@ -137,3 +137,14 @@ test('the theme choice survives a reload', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Light theme' })).toBeVisible();
 });
+
+test('compare: robustness test covers the varied plants', async ({ page }) => {
+  await page.goto('/#tab=compare');
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'When the plant is not what you modelled' }) });
+  await expect(section.locator('.multiples figure')).toHaveCount(4, { timeout: 15000 });
+  await expect(section).toContainText('9 plants');
+  await expect(section.getByRole('row', { name: /Unstable plants/ })).toContainText('None');
+  await page.getByLabel('Plant', { exact: true }).selectOption('heater');
+  await expect(section).toContainText('27 plants', { timeout: 15000 });
+  await expect(section.getByRole('row', { name: /Unstable plants/ })).toContainText('1 of 27');
+});

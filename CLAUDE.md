@@ -13,11 +13,13 @@ npx vitest run tests/unit/engine.test.ts    # one file
 
 Vite allows one preview server per project. Stop a running `npm run preview` before `npm run e2e`.
 
+`tests/unit/reference-extra.json` holds the reference values for later features. Extend `scripts/make_reference_extra.py` and run it the same way.
+
 `tests/unit/reference.json` is generated: `pip install scipy control && python scripts/make_reference.py`. Never edit it by hand, and never regenerate it to make a failing test pass.
 
 ## Layout
 
-- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `tuning` → `compare`.
+- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `frequency`, `tuning` → `robust` → `compare`.
 - `src/state.ts` holds one flat state object of primitives, the presets, and the URL encoding.
 - `src/ui/` holds charts, form fields, the block diagram and number formatting.
 - `src/views/` has one file per tool. A view builds its DOM once and then only updates it in `update(state, plant)`.

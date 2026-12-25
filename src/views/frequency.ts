@@ -1,7 +1,8 @@
 import { type Bode, bandwidth, bode, bodeRange, delayMargin, gainRange, nyquistCount } from '../engine/frequency';
+import { sampleAt } from '../engine/simulate';
 import { type TF, closedLoopPoles, freq, isStable, margins, pidTF, series } from '../engine/tf';
 import { type State, type Store } from '../state';
-import { LineChart, dataTable, sampleAt } from '../ui/chart';
+import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { segmented } from '../ui/fields';
 import { gainSliders } from '../ui/gains';

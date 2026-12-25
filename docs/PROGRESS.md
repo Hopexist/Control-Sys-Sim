@@ -9,8 +9,8 @@
 | # | Item | State |
 |---|---|---|
 | 1 | Frequency response | Done |
-| 2 | Robustness spread in Compare tuning | In progress |
-| 3 | Cohen–Coon and SIMC rules | |
+| 2 | Robustness spread in Compare tuning | Done |
+| 3 | Cohen–Coon and SIMC rules | In progress |
 | 4 | Measurement noise and filter | |
 | 5 | Lead–lag in root locus | |
 | 6 | Discrete-time PID | |
@@ -22,9 +22,11 @@
 
 1. **Frequency response.** A fifth tool draws Bode magnitude and phase and the Nyquist curve of the loop. Margins are marked on the curves. Dead time is exact. The numbers match python-control, and a Nyquist count of unstable poles agrees with the closed-loop poles on every preset.
 2. **Robustness spread.** For each method, the plant is varied over a fixed grid of gain, time constants and dead time, each at −20 %, nominal and +20 %. A plot per method shows all responses. A table gives the worst score, worst overshoot, and how many variants go unstable. The variants are the same for every method.
+3. **Cohen–Coon and SIMC.** Both rules join the comparison, each with its own pen colour that passes the colour-blind check in both themes. Each gives a reason when it does not apply. The formulas match the published ones.
 
 ## Decisions
 
 - New reference values go in `tests/unit/reference-extra.json`, made by `scripts/make_reference_extra.py`, so the original fixture stays untouched.
 - The Nyquist count treats dead time exactly, so it is an independent check on the Padé-based stability test. They agree on every preset at 21 tunings each.
 - The delay margin takes the minimum over all gain crossovers, not only the one with the smallest phase margin. The code review found this.
+- The robustness test counts all 9 or 27 combinations of low, nominal and high, not random samples, so the result repeats and the worst corner is always included.

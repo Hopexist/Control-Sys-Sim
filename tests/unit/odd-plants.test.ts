@@ -6,7 +6,7 @@ import { headline } from '../../src/views/compare';
 
 const base: Omit<CompareRequest, 'plant'> = {
   mine: { kp: 1, ki: 0.1, kd: 0, n: 10 }, structure: 'PID', znRule: 'ultimate', criterion: 'ITAE', goal: 'both',
-  maxMs: 1.8, maxU: 0, derivativeOnMeasurement: true,
+  maxMs: 1.8, maxU: 0, derivativeOnMeasurement: true, spread: 0.2,
 };
 
 describe('comparison on awkward plants', () => {

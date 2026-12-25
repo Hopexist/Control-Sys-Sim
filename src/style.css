@@ -181,6 +181,10 @@ fieldset { border: 0; margin: 0; padding: 0; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 24px; align-items: start; }
 main:focus { outline: none; }
 .plots, .stack { display: grid; gap: 24px; min-width: 0; }
+/* Two rules, so this outranks .paper path. */
+.paper .band { fill: currentColor; }
+.multiples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.multiples .short { height: 220px; }
 .nyquist { height: 420px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .pair .readouts { grid-template-columns: 1fr; }
@@ -203,6 +207,7 @@ main:focus { outline: none; }
 .trace { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .span { stroke: var(--ink); stroke-width: 2; }
 .arrow { fill: var(--pen-mine) !important; }
+.band { opacity: 0.2; stroke: none; }
 .cross { stroke: var(--ink); stroke-width: 1; }
 .dot, .closed { stroke: var(--paper); stroke-width: 2; }
 .closed { fill: var(--pen-mine); }
@@ -288,7 +293,7 @@ thead th { white-space: nowrap; }
   .lead .tall, .lead .splane { height: 230px; }
   .status { min-height: 0; }
   .lead .verdict { font-size: 13px; padding-top: 8px; }
-  .readouts, .pair .readouts { grid-template-columns: 1fr; }
+  .readouts, .pair .readouts, .multiples { grid-template-columns: 1fr; }
   input[type='text'], input[type='number'], select, textarea { font-size: 16px; }
   .scores { min-width: 620px; }
   .scores th:first-child { position: sticky; left: 0; background: var(--bench); }
