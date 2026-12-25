@@ -215,6 +215,7 @@ main:focus { outline: none; }
 .pole, .zero { stroke: var(--ink); stroke-width: 2; fill: none; }
 .unit-circle { fill: none; stroke: var(--line); stroke-width: 1.25; }
 .faint { opacity: 0.6; }
+.handle { fill: var(--paper); stroke: var(--pen-mine); stroke-width: 2; }
 .mark { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
 .rhp { fill: var(--rhp); }
 .tick, .note { font: 12px var(--ui); fill: var(--muted); }

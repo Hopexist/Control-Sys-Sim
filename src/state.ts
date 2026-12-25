@@ -39,7 +39,10 @@ export const DEFAULTS = {
   aw: true,
   tend: 0,
   k: 2,
-  shape: 'gain' as 'gain' | 'pid',
+  shape: 'gain' as 'gain' | 'pid' | 'lead',
+  /** Lead–lag compensator (s + zc)/(s + pc) in the root-locus tool. */
+  zc: 1.5,
+  pc: 10,
   view: 'loop' as 'loop' | 'plant',
   source: 'plant' as 'plant' | 'pendulum' | 'custom',
   A: '',
@@ -76,7 +79,7 @@ const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
   view: ['loop', 'plant'],
   second: ['tl', 'cc', 'simc'],
   preset: [...PRESETS.map((p) => p.id), 'custom'],
-  shape: ['gain', 'pid'],
+  shape: ['gain', 'pid', 'lead'],
   source: ['plant', 'pendulum', 'custom'],
   design: ['place', 'lqr'],
   structure: ['PI', 'PID'],
@@ -85,7 +88,7 @@ const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
   goal: ['both', 'setpoint', 'disturbance'],
 };
 /** Values that must be positive for the calculations to make sense. */
-const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs', 'filter']);
+const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs', 'filter', 'zc', 'pc']);
 const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread', 'noise', 'seed']);
 /** Largest accepted values, where the general limit would be too loose. */
 export const MAX: Partial<Record<keyof State, number>> = { spread: 90, filter: 1000, noise: 100 };

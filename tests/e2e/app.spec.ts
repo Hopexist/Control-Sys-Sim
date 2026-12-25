@@ -76,6 +76,34 @@ test('root locus: slider and dragging both set the gain', async ({ page, isMobil
   expect(Number(await k.inputValue())).toBeLessThan(8);
 });
 
+test('root locus: lead–lag compensator, by slider and by dragging', async ({ page, isMobile }) => {
+  await page.goto('/#tab=locus&preset=custom&num=1&den=s%5E2&k=40');
+  await expect(verdict(page)).toContainText('edge of instability');
+  await page.getByRole('radio', { name: 'Lead–lag' }).check();
+  await expect(verdict(page)).toContainText('Stable');
+  const zero = page.getByRole('spinbutton', { name: /Compensator zero/ });
+  await zero.fill('20');
+  await expect(page.getByText(/^Lag: raises the gain 2-fold/)).toBeVisible();
+  await expect(verdict(page)).toContainText('Unstable');
+  await zero.fill('1');
+  await expect(page.getByText(/^Lead: adds up to 54.9°/)).toBeVisible();
+  const loopGain = page.getByRole('spinbutton', { name: 'Loop gain' });
+  // A cancelled drag must not swallow the next tap.
+  await page.locator('[data-handle=zc]').dispatchEvent('pointerdown', { pointerId: 1, pointerType: 'touch' }).catch(() => {});
+  await page.locator('.splane svg').first().dispatchEvent('pointercancel', { pointerId: 1 });
+  await page.locator('.splane svg').first().click({ position: { x: 60, y: 60 } });
+  await expect(loopGain).not.toHaveValue('40');
+  await loopGain.fill('40');
+  if (isMobile) return;
+  const tag = (await page.locator('[data-handle=zc]').boundingBox())!;
+  await page.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tag.x + tag.width / 2 - 60, tag.y + tag.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await zero.inputValue())).toBeGreaterThan(2);
+  await expect(loopGain).toHaveValue('40');
+});
+
 test('frequency: marks margins, counts poles, and follows the gains', async ({ page }) => {
   await page.goto('/#tab=freq');
   await expect(verdict(page)).toContainText('stable when closed');
@@ -121,7 +149,7 @@ test('keyboard moves between tools and along the plot', async ({ page }) => {
 });
 
 test('nothing overflows the page in any tool', async ({ page }) => {
-  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=locus&shape=lead', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
     await page.goto('/');
     await page.goto(`/${hash}`);
     await expect(verdict(page)).toBeVisible();

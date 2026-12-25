@@ -12,8 +12,8 @@
 | 2 | Robustness spread in Compare tuning | Done |
 | 3 | Cohen–Coon and SIMC rules | Done |
 | 4 | Measurement noise and filter | Done |
-| 5 | Lead–lag in root locus | In progress |
-| 6 | Discrete-time PID | |
+| 5 | Lead–lag in root locus | Done |
+| 6 | Discrete-time PID | In progress |
 | 7 | Fit a model to step data | |
 | 8 | Explanations and worked examples | |
 | 9 | Accessibility and speed | |
@@ -25,6 +25,7 @@
 3. **Cohen–Coon and SIMC.** The reader picks one second rule to show beside Ziegler–Nichols: SIMC, Cohen–Coon or Tyreus–Luyben. Each gives a reason when it does not apply. The formulas match the published ones.
 4. **Measurement noise.** The PID tool can add seeded noise to the measurement, with a set size. The same settings always give the same trace. The derivative filter N is adjustable. The readouts say how much the noise shakes the control signal, and that number matches theory.
 5. **Lead–lag compensator.** The root-locus tool offers a compensator with one zero and one pole that can be dragged on the plot or set by sliders. It says whether the result is lead or lag, and how much phase it adds. The locus matches python-control.
+6. **Discrete-time PID.** The PID tool can run the controller at a sample time. The output between samples is exact. The tool shows the largest stable sample time. Results match SciPy's exact discretization.
 
 ## Decisions
 
@@ -36,3 +37,4 @@
 - SIMC declines plants with left half-plane zeros. Skogestad's cancellation rules for those need judgement, and guessing would misstate the rule.
 - Noise is a held random value, 50 per plant time scale, so the same seed gives the same disturbance whatever the gains are. The step figures come from a run without noise, because a settling time in noise means nothing.
 - The noise readout is integrated between the jumps. Sampling just after each jump read 15 % too high against the spectrum.
+- The compensator is (s + z)/(s + p). It equals a PD controller with a filter, exactly, so the existing simulator runs it.

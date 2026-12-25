@@ -1,4 +1,5 @@
 import { cabs } from '../engine/poly';
+import { leadLag, leadLagPid, phasePeak } from '../engine/leadlag';
 import { type RootLocus, nearestOnLocus, polesAt, rootLocus } from '../engine/rootlocus';
 import { type LoopResult, niceCeil, simulateLoop, stepMetrics } from '../engine/simulate';
 import { type TF, closedLoopPoles, isStable, maxRe, pidTF, series, tf, timeScale } from '../engine/tf';
@@ -15,13 +16,18 @@ import { type View } from './view';
 const point = (z: { re: number; im: number }) => (Math.abs(z.im) < 1e-6 * Math.max(1, cabs(z)) ? fmt(z.re) : `${fmt(z.re)} ± ${fmt(Math.abs(z.im))}j`);
 
 export function locusView(store: Store): View {
-  const shape = segmented(store, 'shape', 'Loop to draw', [['gain', 'Gain only'], ['pid', 'Gain × your PID']]);
+  const shape = segmented(store, 'shape', 'Multiply the gain by', [['gain', 'Nothing'], ['pid', 'Your PID'], ['lead', 'Lead–lag']]);
+  const zero = slider(store, { key: 'zc', label: 'Zero', name: 'Compensator zero, distance left of the origin', hint: 'Left of the origin', min: 0.01, max: 100, log: true });
+  const pole = slider(store, { key: 'pc', label: 'Pole', name: 'Compensator pole, distance left of the origin', hint: 'Left of the origin', min: 0.01, max: 1000, log: true });
+  const effect = h('p', { class: 'note-text' });
+  const dragNote = h('span', {}, ' Drag the two round tags to move the compensator’s pole and zero.');
+  const lead = h('div', { class: 'sub' }, zero.el, pole.el, effect);
   const gain = slider(store, { key: 'k', label: v('K'), name: 'Loop gain', hint: 'Loop gain', min: 0.001, max: 1000, log: true, zero: true });
   const facts = h('div', {});
   const approx = h('p', { class: 'note-text' }, 'Dead time has infinitely many poles. The locus uses a second-order approximation of it. The step response is exact.');
   const controls = h('div', { class: 'controls' },
-    h('h2', {}, 'Root locus'), shape.el, gain.el,
-    h('p', { class: 'note-text' }, 'Drag a closed-loop pole, or click the curve, to set the gain.'), approx, facts);
+    h('h2', {}, 'Root locus'), shape.el, lead, gain.el,
+    h('p', { class: 'note-text' }, 'Drag a closed-loop pole, or click the curve, to set the gain.', dragNote), approx, facts);
 
   let locus: RootLocus | null = null;
   let sig = '';
@@ -29,7 +35,7 @@ export function locusView(store: Store): View {
     if (!locus) return;
     const p = nearestOnLocus(locus, s);
     store.set({ k: Number(p.k.toPrecision(3)) });
-  });
+  }, (id, s) => store.set({ [id]: Number(Math.max(0.01, -s.re).toPrecision(3)) }));
   const chart = new LineChart('Step response', '', 'medium');
   const status = h('div', { class: 'status' });
   const info = h('div', { class: 'readouts' });
@@ -42,10 +48,13 @@ export function locusView(store: Store): View {
     controls,
     plots,
     update(s: State, g: TF) {
-      [shape, gain].forEach((f) => f.sync(s));
+      [shape, zero, pole, gain].forEach((f) => f.sync(s));
       const usePid = s.shape === 'pid';
       const pid = pidOf(s);
-      const shapeTf = usePid ? pidTF(pid) : tf([1], [1]);
+      const useLead = s.shape === 'lead';
+      lead.hidden = dragNote.hidden = !useLead;
+      effect.textContent = describeLead(s.zc, s.pc);
+      const shapeTf = usePid ? pidTF(pid) : useLead ? leadLag(s.zc, s.pc) : tf([1], [1]);
       const off = usePid && shapeTf.num.every((c) => c === 0);
       const loop = off ? g : series(shapeTf, g);
       approx.hidden = g.delay === 0;
@@ -71,6 +80,9 @@ export function locusView(store: Store): View {
       plane.update({
         extent: Math.max(L.extent, 1e-3), branches: L.branches, poles: L.poles, zeros: L.zeros, closed,
         asymptotes: { centroid: L.centroid, angles: L.angles },
+        handles: useLead ? [
+          { id: 'zc', at: -s.zc, kind: 'zero' }, { id: 'pc', at: -s.pc, kind: 'pole' },
+        ] : [],
         marks: [
           ...L.crossings.slice(0, 1).map((c) => ({ at: { re: 0, im: c.im }, label: `K = ${fmt(c.k)}` })),
         ],
@@ -85,7 +97,7 @@ export function locusView(store: Store): View {
       tMax = T;
       run = simulateLoop({
         plant: g, duration: T, derivativeOnMeasurement: false,
-        pid: usePid ? { ...pid, kp: pid.kp * s.k, ki: pid.ki * s.k, kd: pid.kd * s.k } : { kp: s.k, ki: 0, kd: 0, n: pid.n },
+        pid: usePid ? { ...pid, kp: pid.kp * s.k, ki: pid.ki * s.k, kd: pid.kd * s.k } : useLead ? leadLagPid(s.k, s.zc, s.pc) : { kp: s.k, ki: 0, kd: 0, n: pid.n },
       });
       const m = stepMetrics(run.t, run.y, 1);
       const fast = exact.filter((p) => p.re >= re - 1e-9);
@@ -107,6 +119,15 @@ export function locusView(store: Store): View {
       table.dispatchEvent(new Event('refresh'));
     },
   };
+}
+
+/** What the compensator does, in words. */
+export function describeLead(z: number, p: number): string {
+  if (z === p) return 'The zero and pole cancel, so this changes nothing. Move them apart.';
+  const { phase, w } = phasePeak(z, p);
+  return p > z
+    ? `Lead: adds up to ${fmt(phase, 3)}° of phase, at ${fmt(w)} rad/s. This pulls the branches left.`
+    : `Lag: raises the gain ${fmt(z / p)}-fold at low frequency, which cuts the final error. It costs up to ${fmt(-phase, 3)}° of phase, at ${fmt(w)} rad/s.`;
 }
 
 /** One entry per conjugate pair. */

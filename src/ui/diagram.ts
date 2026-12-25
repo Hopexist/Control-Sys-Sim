@@ -1,4 +1,5 @@
 import { type TF } from '../engine/tf';
+import { leadLag } from '../engine/leadlag';
 import { type State } from '../state';
 import { penKey } from './chart';
 import { fmt, h, svg } from './dom';
@@ -43,6 +44,7 @@ export class Diagram {
     } else if (s.tab === 'locus') {
       forward = [block('Gain', h('span', { class: 'math' }, h('i', {}, 'K'), ` = ${fmt(s.k)}`))];
       if (s.shape === 'pid') forward.push(wire(), block('PID', h('span', { class: 'math' }, h('i', {}, 'C'), '(', h('i', {}, 's'), ')')));
+      if (s.shape === 'lead') forward.push(wire(), block(s.pc > s.zc ? 'Lead' : 'Lag', tfNode(leadLag(s.zc, s.pc))));
       forward.push(wire(), g());
     } else if (s.tab === 'compare') {
       forward = [

@@ -10,6 +10,8 @@ export interface SPlaneData {
   zeros: Complex[];
   closed: Complex[];
   asymptotes?: { centroid: number; angles: number[] };
+  /** Points the reader can drag, drawn as tags beside the real axis: poles above, zeros below. */
+  handles?: { id: string; at: number; kind: 'pole' | 'zero' }[];
   marks?: { at: Complex; label: string }[];
   summary: string;
 }
@@ -30,7 +32,7 @@ export class SPlane {
   /** Held during a drag, so that the plot does not rescale under the pointer. */
   private heldExtent = 0;
 
-  constructor(title: string, private readonly onPick?: (s: Complex) => void) {
+  constructor(title: string, private readonly onPick?: (s: Complex) => void, onHandle?: (id: string, s: Complex) => void) {
     this.root = svg('svg', { role: 'img' });
     this.box = h('div', { class: `paper splane${onPick ? ' pickable' : ''}` }, this.root, zoomButtons((f) => {
       this.zoom = Math.max(0.25, Math.min(64, this.zoom * f));
@@ -41,13 +43,17 @@ export class SPlane {
         h('li', {}, icon('pole'), 'Open-loop pole'), h('li', {}, icon('zero'), 'Zero'), h('li', {}, icon('closed'), 'Closed-loop pole'))), this.box);
     new ResizeObserver(() => this.schedule()).observe(this.box);
     if (onPick) {
+      let held: string | undefined;
       const pick = (e: PointerEvent) => {
         const r = this.root.getBoundingClientRect();
-        onPick(this.inv(e.clientX - r.left, e.clientY - r.top));
+        const s = this.inv(e.clientX - r.left, e.clientY - r.top);
+        if (held) onHandle?.(held, s);
+        else onPick(s);
       };
       this.root.addEventListener('pointerdown', (e) => {
         // A touch that starts away from a pole may be a scroll; wait for the click.
         const onPole = (e.target as Element).classList.contains('grab');
+        held = (e.target as Element).getAttribute('data-handle') ?? undefined;
         if (e.pointerType === 'touch' && !onPole) return;
         this.dragging = true;
         this.heldExtent = this.data?.extent ?? 0;
@@ -60,8 +66,15 @@ export class SPlane {
         this.schedule();
       };
       this.root.addEventListener('pointerup', stop);
-      this.root.addEventListener('pointercancel', stop);
-      this.root.addEventListener('click', (e) => pick(e as PointerEvent));
+      this.root.addEventListener('pointercancel', () => {
+        held = undefined;
+        stop();
+      });
+      this.root.addEventListener('click', (e) => {
+        // The click that ends a handle drag must not set the gain too.
+        if (!held && !(e.target as Element).hasAttribute('data-handle')) pick(e as PointerEvent);
+        held = undefined;
+      });
     }
   }
 
@@ -142,6 +155,12 @@ export class SPlane {
         svg('circle', { class: 'closed', cx: x(z.re), cy: y(z.im), r: 6 }),
         this.onPick ? svg('circle', { class: 'grab', cx: x(z.re), cy: y(z.im), r: 22 }) : null,
       ].filter((n) => n !== null)),
+      ...(d.handles ?? []).flatMap((q) => [
+        svg('path', { class: 'handle', d: `M${x(q.at)} ${y0}v${q.kind === 'pole' ? -26 : 26}` }),
+        svg('circle', { class: 'handle', cx: x(q.at), cy: y0 + (q.kind === 'pole' ? -38 : 38), r: 12 }),
+        svg('path', { class: q.kind, d: SHAPES[q.kind](x(q.at), y0 + (q.kind === 'pole' ? -38 : 38), 4.5) }),
+        svg('circle', { class: 'grab', 'data-handle': q.id, cx: x(q.at), cy: y0 + (q.kind === 'pole' ? -40 : 40), r: 20 }),
+      ]),
     );
     this.root.setAttribute('viewBox', `0 0 ${W} ${H}`);
     this.root.setAttribute('aria-label', d.summary);
