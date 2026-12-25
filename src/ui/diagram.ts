@@ -50,8 +50,8 @@ export class Diagram {
         wire(), g(),
       ];
     } else {
-      forward = [block('PID controller', pidLaw(s))];
-      if (s.limit) {
+      forward = [s.tab === 'freq' && s.view === 'plant' ? block('Gain', h('span', { class: 'math' }, '1')) : block('PID controller', pidLaw(s))];
+      if (s.limit && s.tab === 'pid') {
         forward.push(wire(), block('Limits', h('span', { class: 'math' }, `±${fmt(s.umax)}`)));
       }
       forward.push(wire(), g());

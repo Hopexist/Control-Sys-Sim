@@ -5,7 +5,7 @@ import { FILTER_N, type State, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { slider, toggle } from '../ui/fields';
-import { v } from '../ui/math';
+import { gainSliders } from '../ui/gains';
 import { DIVERGE_CLIP, readout, setVerdict, stepRows } from '../ui/readout';
 import { type View } from './view';
 
@@ -20,13 +20,7 @@ export function describe(ms: number, settling: number, overshoot: number): { ton
 }
 
 export function pidView(store: Store): View {
-  const gain = (key: 'kp' | 'ki' | 'kd', sub: string, name: string, hint: string) =>
-    slider(store, { key, label: v('K', sub), name, hint, min: 0.01, max: 100, log: true, zero: true, signed: true });
-  const fields = [
-    gain('kp', 'p', 'Proportional gain', 'Proportional'),
-    gain('ki', 'i', 'Integral gain', 'Integral'),
-    gain('kd', 'd', 'Derivative gain', 'Derivative'),
-  ];
+  const fields = gainSliders(store);
   const options = [
     toggle(store, 'load', 'Add a load disturbance halfway'),
     toggle(store, 'dom', 'Derivative acts on the measurement', 'Avoids a spike when the setpoint steps'),

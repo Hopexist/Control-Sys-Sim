@@ -13,6 +13,12 @@ export interface Series {
 export interface ChartData {
   series: Series[];
   tMax: number;
+  /** Logarithmic frequency axis from this value to tMax, in place of time from zero. */
+  logFrom?: number;
+  /** Fixed spacing for the vertical ticks, such as 90 for degrees. */
+  yStep?: number;
+  /** Vertical dimension lines from y0 to y1, used to mark margins. */
+  spans?: { t: number; y0: number; y1: number; label: string; left?: boolean }[];
   refs?: { y: number; label: string }[];
   events?: { t: number; label: string }[];
   /** Limit the vertical range, so that a diverging trace does not flatten the rest. */
@@ -78,10 +84,22 @@ export class LineChart {
       const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
       if (dir) {
         e.preventDefault();
-        const step = (this.data.tMax / 100) * (e.shiftKey ? 10 : 1);
-        this.moveTo(Math.max(0, Math.min(this.data.tMax, (this.cursor ?? 0) + dir * step)));
+        const { from, to, at } = this.scale(this.data);
+        const now = this.cursor === null ? 0 : (from(this.cursor) * 100);
+        this.moveTo(at(Math.max(to[0], Math.min(to[1], (now + dir * (e.shiftKey ? 10 : 1)) / 100))));
       } else if (e.key === 'Escape') this.moveTo(null);
     });
+  }
+
+  /** Conversions between axis values and the fraction of the axis they sit at. */
+  private scale(d: ChartData) {
+    const a = d.logFrom;
+    const r = a ? Math.log(d.tMax / a) : 0;
+    return {
+      from: (t: number) => (a ? Math.log(t / a) / r : t / d.tMax),
+      at: (f: number) => (a ? a * Math.exp(f * r) : f * d.tMax),
+      to: [0, 1] as const,
+    };
   }
 
   update(d: ChartData) {
@@ -97,7 +115,7 @@ export class LineChart {
   private point(e: PointerEvent) {
     if (!this.data) return;
     const r = this.root.getBoundingClientRect();
-    this.moveTo(Math.max(0, Math.min(this.data.tMax, this.map.inv(e.clientX - r.left))));
+    this.moveTo(this.map.inv(e.clientX - r.left));
   }
 
   private draw() {
@@ -113,7 +131,8 @@ export class LineChart {
       lo = Math.min(lo, c);
       hi = Math.max(hi, c);
     };
-    see(0);
+    if (!d.logFrom) see(0);
+    d.spans?.forEach((s) => (see(s.y0), see(s.y1)));
     d.refs?.forEach((r) => see(r.y));
     d.series.forEach((s) => {
       for (let i = 0; i < s.y.length; i++) see(s.y[i]);
@@ -123,15 +142,24 @@ export class LineChart {
     if (lo < 0) lo -= pad;
     hi += pad;
 
-    const yt = ticks(lo, hi, Math.max(3, Math.round(H / 60)));
+    const every = d.yStep ? d.yStep * Math.max(1, Math.ceil((hi - lo) / d.yStep / 8)) : 0;
+    const yt = every
+      ? Array.from({ length: Math.floor(hi / every) - Math.ceil(lo / every) + 1 }, (_, i) => (Math.ceil(lo / every) + i) * every)
+      : ticks(lo, hi, Math.max(3, Math.round(H / 60)));
     const L = Math.max(38, 16 + 7.5 * Math.max(...yt.map((v) => fmt(v).length)));
     const R = 14;
     const T = 12;
     const B = 38;
-    const x = (t: number) => L + (t / d.tMax) * (W - L - R);
+    const { from, at } = this.scale(d);
+    const x = (t: number) => L + from(t) * (W - L - R);
     const y = (v: number) => T + ((hi - v) / (hi - lo)) * (H - T - B);
-    this.map = { x, y, inv: (px) => ((px - L) / (W - L - R)) * d.tMax };
-    const xt = ticks(0, d.tMax, Math.max(3, Math.round((W - L) / 90)));
+    this.map = { x, y, inv: (px) => at(Math.max(0, Math.min(1, (px - L) / (W - L - R)))) };
+    const decades = d.logFrom ? Array.from({ length: Math.round(Math.log10(d.tMax / d.logFrom)) + 1 }, (_, i) => Number((d.logFrom! * 10 ** i).toPrecision(6))) : [];
+    const xt = d.logFrom ? decades : ticks(0, d.tMax, Math.max(3, Math.round((W - L) / 90)));
+    const xFine = d.logFrom
+      ? decades.slice(0, -1).flatMap((v) => [2, 3, 4, 5, 6, 7, 8, 9].map((m) => v * m))
+      : null;
+    const skip = Math.ceil((xt.length * 46) / (W - L));
 
     // Ruled paper: five fine divisions to each labelled one.
     const fine = (ts: number[], a: number, b: number) => {
@@ -143,12 +171,12 @@ export class LineChart {
     const vline = (px: number) => `M${px.toFixed(1)} ${T}V${H - B}`;
     const hline = (py: number) => `M${L} ${py.toFixed(1)}H${W - R}`;
     const g = [
-      svg('path', { class: 'rule-fine', d: fine(xt, 0, d.tMax).map((t) => vline(x(t))).join('') + fine(yt, lo, hi).map((v) => hline(y(v))).join('') }),
+      svg('path', { class: 'rule-fine', d: (xFine ?? fine(xt, 0, d.tMax)).map((t) => vline(x(t))).join('') + (d.logFrom ? [] : fine(yt, lo, hi)).map((v) => hline(y(v))).join('') }),
       svg('path', { class: 'rule', d: xt.map((t) => vline(x(t))).join('') + yt.map((v) => hline(y(v))).join('') }),
-      svg('path', { class: 'axis', d: hline(y(Math.max(lo, 0))) }),
+      ...(lo <= 0 && hi >= 0 ? [svg('path', { class: 'axis', d: hline(y(0)) })] : []),
       ...yt.map((v) => svg('text', { class: 'tick', x: L - 7, y: y(v) + 4, 'text-anchor': 'end' }, fmt(v))),
-      ...xt.map((t) => svg('text', { class: 'tick', x: x(t), y: H - B + 17, 'text-anchor': 'middle' }, fmt(t))),
-      svg('text', { class: 'tick', x: W - R, y: H - 5, 'text-anchor': 'end' }, 'Seconds'),
+      ...xt.filter((_, i) => i % skip === 0).map((t) => svg('text', { class: 'tick', x: Math.min(x(t), W - 4 - fmt(t).length * 3.8), y: H - B + 17, 'text-anchor': 'middle' }, fmt(t))),
+      svg('text', { class: 'tick', x: W - R, y: H - 5, 'text-anchor': 'end' }, d.logFrom ? 'Radians per second' : 'Seconds'),
     ];
     const labels: Node[] = [];
     const marks = svg('g', { 'clip-path': `url(#${this.clip})` });
@@ -163,6 +191,15 @@ export class LineChart {
     for (const s of d.series) {
       marks.append(svg('path', { class: 'trace', d: trace(s, x, y, W, H), style: `stroke:var(${s.pen})`, 'stroke-dasharray': s.dash }));
     }
+    for (const s of d.spans ?? []) {
+      const [px, a, b] = [x(s.t), y(s.y0), y(s.y1)];
+      marks.append(svg('path', { class: 'span', d: `M${px} ${a}V${b}M${px - 5} ${a}h10M${px - 5} ${b}h10` }));
+      const room = s.label.length * 7 + 14;
+      const left = s.left ? px - L > room : px + room > W - R;
+      // A short span has no room beside it, so its label goes underneath.
+      const ly = Math.abs(a - b) < 34 ? Math.max(a, b) + 17 : (a + b) / 2 + 4;
+      labels.push(svg('text', { class: 'note strong', x: px + (left ? -9 : 9), y: ly, 'text-anchor': left ? 'end' : 'start' }, s.label));
+    }
     this.overlay = svg('g');
     this.root.setAttribute('viewBox', `0 0 ${W} ${H}`);
     this.root.setAttribute('aria-label', d.summary);
@@ -171,7 +208,7 @@ export class LineChart {
       ...g, marks, ...labels, this.overlay,
     );
     this.legend.replaceChildren(...(d.series.length < 2 ? [] : d.series.map((s) => h('li', {}, key(s), s.label))));
-    this.moveTo(this.cursor);
+    this.moveTo(this.cursor === null ? null : at(Math.max(0, Math.min(1, from(this.cursor)))));
   }
 
   private moveTo(t: number | null) {
@@ -193,7 +230,7 @@ export class LineChart {
       }
       return h('div', {}, key(s), h('span', {}, s.label), h('b', {}, Number.isNaN(v) ? '–' : `${fmt(v)}${this.unit}`));
     });
-    this.tip.replaceChildren(h('div', { class: 'tip-t' }, `${fmt(t)} s`), ...rows);
+    this.tip.replaceChildren(h('div', { class: 'tip-t' }, `${fmt(t)} ${d.logFrom ? 'rad/s' : 's'}`), ...rows);
     this.tip.hidden = false;
     const w = this.tip.offsetWidth;
     const right = px + 14 + w < this.box.clientWidth;
@@ -231,15 +268,18 @@ function trace(s: Series, x: (t: number) => number, y: (v: number) => number, W:
 }
 
 /** The plotted values as a table, plus a CSV of every sample. */
-export function dataTable(getColumns: () => { name: string; t: ArrayLike<number>; y: ArrayLike<number> }[], tMax: () => number): HTMLElement {
+export function dataTable(
+  getColumns: () => { name: string; t: ArrayLike<number>; y: ArrayLike<number> }[], tMax: () => number, logFrom?: () => number,
+): HTMLElement {
   const holder = h('div', { class: 'scroll' });
   const grid = (rows: number) => {
     const cols = getColumns();
     const body = Array.from({ length: rows + 1 }, (_, i) => {
-      const t = (tMax() * i) / rows;
+      const a = logFrom?.();
+      const t = a ? a * Math.pow(tMax() / a, i / rows) : (tMax() * i) / rows;
       return [t, ...cols.map((c) => sampleAt(c.t, c.y, t))];
     });
-    return { head: ['Time (s)', ...cols.map((c) => c.name)], body };
+    return { head: [logFrom ? 'Frequency (rad/s)' : 'Time (s)', ...cols.map((c) => c.name)], body };
   };
   const fill = () => {
     if (!el.open) return;

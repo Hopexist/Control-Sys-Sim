@@ -196,6 +196,21 @@ export function sensitivityPeak(loop: TF, points = 1500): number {
   return Math.max(best, s((a + b) / 2));
 }
 
+/** Frequencies where the gain is 1. */
+export function gainCrossovers(g: TF, points = 3000): number[] {
+  const [lo, hi] = freqRange(g);
+  const ws = logGrid(lo, hi, points);
+  const f = (w: number) => Math.log(cabs(freq(g, w)));
+  const found: number[] = [];
+  let prev = f(ws[0]);
+  for (let i = 1; i < ws.length; i++) {
+    const cur = f(ws[i]);
+    if (prev <= 0 !== cur <= 0) found.push(bisect(f, ws[i - 1], ws[i]));
+    prev = cur;
+  }
+  return found;
+}
+
 export function margins(loop: TF): Margins {
   let gainMargin = Infinity;
   let wPhase = NaN;
@@ -208,23 +223,14 @@ export function margins(loop: TF): Margins {
   }
   let phaseMargin = Infinity;
   let wGain = NaN;
-  const [lo, hi] = freqRange(loop);
-  const ws = logGrid(lo, hi, 3000);
-  const g = (w: number) => Math.log(cabs(freq(loop, w)));
-  let prev = g(ws[0]);
-  for (let i = 1; i < ws.length; i++) {
-    const cur = g(ws[i]);
-    if (prev <= 0 !== cur <= 0) {
-      const w = bisect(g, ws[i - 1], ws[i]);
-      const z = freq(loop, w);
-      let pm = 180 + (Math.atan2(z.im, z.re) * 180) / Math.PI;
-      if (pm > 180) pm -= 360;
-      if (Math.abs(pm) < Math.abs(phaseMargin)) {
-        phaseMargin = pm;
-        wGain = w;
-      }
+  for (const w of gainCrossovers(loop)) {
+    const z = freq(loop, w);
+    let pm = 180 + (Math.atan2(z.im, z.re) * 180) / Math.PI;
+    if (pm > 180) pm -= 360;
+    if (Math.abs(pm) < Math.abs(phaseMargin)) {
+      phaseMargin = pm;
+      wGain = w;
     }
-    prev = cur;
   }
   return { gainMargin, phaseMargin, ms: sensitivityPeak(loop), wPhase, wGain };
 }

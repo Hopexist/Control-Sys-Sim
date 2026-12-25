@@ -76,6 +76,16 @@ test('root locus: slider and dragging both set the gain', async ({ page, isMobil
   expect(Number(await k.inputValue())).toBeLessThan(8);
 });
 
+test('frequency: marks margins, counts poles, and follows the gains', async ({ page }) => {
+  await page.goto('/#tab=freq');
+  await expect(verdict(page)).toContainText('stable when closed');
+  await expect(page.getByText(/^Phase margin 62\.6/)).toBeVisible();
+  await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('60');
+  await expect(verdict(page)).toContainText('2 poles in the right half-plane');
+  await page.getByRole('radio', { name: 'Plant alone' }).check();
+  await expect(verdict(page)).toContainText('The plant under plain feedback is stable');
+});
+
 test('compare: optimizes, scores, and hands gains to the PID tool', async ({ page }) => {
   await page.goto('/#tab=compare');
   await expect(verdict(page)).toContainText('Optimization cuts ITAE', { timeout: 30000 });
@@ -111,7 +121,7 @@ test('keyboard moves between tools and along the plot', async ({ page }) => {
 });
 
 test('nothing overflows the page in any tool', async ({ page }) => {
-  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true']) {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true']) {
     await page.goto('/');
     await page.goto(`/${hash}`);
     await expect(verdict(page)).toBeVisible();

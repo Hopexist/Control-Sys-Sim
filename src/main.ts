@@ -9,6 +9,7 @@ import { Diagram } from './ui/diagram';
 import { h } from './ui/dom';
 import { entry, select } from './ui/fields';
 import { compareView } from './views/compare';
+import { frequencyView } from './views/frequency';
 import { locusView } from './views/locus';
 import { pidView } from './views/pid';
 import { stateSpaceView } from './views/statespace';
@@ -18,6 +19,7 @@ const TABS: { id: State['tab']; name: string; make: (s: Store) => View }[] = [
   { id: 'pid', name: 'PID', make: pidView },
   { id: 'ss', name: 'State space', make: stateSpaceView },
   { id: 'locus', name: 'Root locus', make: locusView },
+  { id: 'freq', name: 'Frequency', make: frequencyView },
   { id: 'compare', name: 'Compare tuning', make: compareView },
 ];
 
@@ -28,11 +30,11 @@ const diagram = new Diagram();
 
 const tabs = TABS.map((t) => h('button', {
   type: 'button', role: 'tab', id: `tab-${t.id}`, 'aria-controls': 'workspace', onclick: () => store.set({ tab: t.id }),
-}, t.name));
+}, ...(t.id === 'compare' ? ['Compare', h('span', { class: 'wide' }, ' tuning')] : [t.name])));
 const tablist = h('div', { role: 'tablist', 'aria-label': 'Tools' }, ...tabs);
 tablist.addEventListener('keydown', (e) => {
   const i = TABS.findIndex((t) => t.id === store.state.tab);
-  const to = { ArrowRight: (i + 1) % 4, ArrowLeft: (i + 3) % 4, Home: 0, End: 3 }[e.key];
+  const to = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
   store.set({ tab: TABS[to].id });

@@ -1,6 +1,7 @@
 import { type Complex } from '../engine/poly';
 import { ticks } from './chart';
 import { fmt, h, svg } from './dom';
+import { zoomButtons } from './zoom';
 
 export interface SPlaneData {
   extent: number;
@@ -31,13 +32,10 @@ export class SPlane {
 
   constructor(title: string, private readonly onPick?: (s: Complex) => void) {
     this.root = svg('svg', { role: 'img' });
-    const zoomBy = (f: number) => () => {
+    this.box = h('div', { class: `paper splane${onPick ? ' pickable' : ''}` }, this.root, zoomButtons((f) => {
       this.zoom = Math.max(0.25, Math.min(64, this.zoom * f));
       this.schedule();
-    };
-    this.box = h('div', { class: `paper splane${onPick ? ' pickable' : ''}` }, this.root, h('div', { class: 'zoom' },
-      h('button', { type: 'button', 'aria-label': 'Zoom out', onclick: zoomBy(0.5) }, '−'),
-      h('button', { type: 'button', 'aria-label': 'Zoom in', onclick: zoomBy(2) }, '+')));
+    }));
     this.el = h('figure', { class: 'chart' },
       h('figcaption', {}, h('h3', {}, title), h('ul', { class: 'legend' },
         h('li', {}, icon('pole'), 'Open-loop pole'), h('li', {}, icon('zero'), 'Zero'), h('li', {}, icon('closed'), 'Closed-loop pole'))), this.box);

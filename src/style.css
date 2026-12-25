@@ -181,6 +181,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 24px; align-items: start; }
 main:focus { outline: none; }
 .plots, .stack { display: grid; gap: 24px; min-width: 0; }
+.nyquist { height: 420px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .pair .readouts { grid-template-columns: 1fr; }
 .stale { opacity: 0.35; }
@@ -200,10 +201,14 @@ main:focus { outline: none; }
 .axis { stroke: var(--line); stroke-width: 1.25; }
 .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .trace { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.span { stroke: var(--ink); stroke-width: 2; }
+.arrow { fill: var(--pen-mine) !important; }
 .cross { stroke: var(--ink); stroke-width: 1; }
 .dot, .closed { stroke: var(--paper); stroke-width: 2; }
 .closed { fill: var(--pen-mine); }
 .pole, .zero { stroke: var(--ink); stroke-width: 2; fill: none; }
+.unit-circle { fill: none; stroke: var(--line); stroke-width: 1.25; }
+.faint { opacity: 0.6; }
 .mark { fill: var(--ink); stroke: var(--paper); stroke-width: 2; }
 .rhp { fill: var(--rhp); }
 .tick, .note { font: 12px var(--ui); fill: var(--muted); }
@@ -258,7 +263,7 @@ thead th { white-space: nowrap; }
   header { gap: 6px 12px; padding: 12px 0; }
   h1 { flex: 1 1 100%; }
   [role='tablist'] { order: 3; flex: 1 1 100%; }
-  [role='tab'] { flex: 1 1 auto; padding: 9px 6px; font-size: 13px; }
+  [role='tab'] { flex: 1 0 auto; padding: 9px 7px; font-size: 13px; }
   .actions { margin-left: -10px; }
   .loop { padding-top: 6px; }
   .signal { font-size: 20px; padding: 0 4px; }
@@ -278,6 +283,8 @@ thead th { white-space: nowrap; }
   .plots > *, .controls { order: 3; }
   .plots > .lead { order: 1; position: sticky; top: 0; z-index: 2; background: var(--bench); padding: 8px 0; }
   .controls { order: 2; }
+  [role='tablist'] { overflow-x: auto; }
+  .wide { display: none; }
   .lead .tall, .lead .splane { height: 230px; }
   .status { min-height: 0; }
   .lead .verdict { font-size: 13px; padding-top: 8px; }
