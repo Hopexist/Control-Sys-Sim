@@ -109,8 +109,19 @@ export function nyquistCount(loop: TF): NyquistCount | null {
   if (poles.some((p) => cabs(p) > 1e-9 * scale && Math.abs(p.re) < 1e-9 * cabs(p))) return null;
   const open = poles.filter((p) => p.re > 0 && cabs(p) > 1e-9 * scale).length;
 
+  const [lo, hi] = freqRange(loop);
+  // With integrators, start low enough that the curve is on its asymptote.
+  const turns = turnsAround((w) => freq(loop, w), lo * 1e-3, hi, atZero);
+  return turns === null ? null : { open, turns, closed: open - turns };
+}
+
+/**
+ * Net counterclockwise turns around −1 of a curve and its mirror image, with a
+ * detour around `atZero` poles where the sweep starts. Null if it meets −1.
+ */
+export function turnsAround(curve: (w: number) => Complex, lo: number, hi: number, atZero: number, n = 4000): number | null {
   const angle = (w: number) => {
-    const l = freq(loop, w);
+    const l = curve(w);
     return Math.atan2(l.im, 1 + l.re);
   };
   const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -126,15 +137,11 @@ export function nyquistCount(loop: TF): NyquistCount | null {
     const fm = angle(m);
     return sweep(a, fa, m, fm, depth + 1) + sweep(m, fm, b, fb, depth + 1);
   };
-  const [lo0, hi] = freqRange(loop);
-  // With integrators, start low enough that the curve is on its asymptote.
-  const lo = lo0 * 1e-3;
-  const n = 4000;
   let total = 0;
   let w = lo;
   let f = angle(w);
   for (let i = 1; i <= n; i++) {
-    const w2 = lo * Math.pow(hi / lo, i / n);
+    const w2 = i === n ? hi : lo * Math.pow(hi / lo, i / n);
     const f2 = angle(w2);
     total += sweep(w, f, w2, f2, 0);
     w = w2;
@@ -143,8 +150,7 @@ export function nyquistCount(loop: TF): NyquistCount | null {
   // The detour around poles at the origin turns the curve by −180° for each.
   const exact = (2 * total - atZero * Math.PI) / (2 * Math.PI);
   const turns = Math.round(exact);
-  if (!ok || Math.abs(exact - turns) > 0.1) return null;
-  return { open, turns: turns || 0, closed: open - turns };
+  return !ok || Math.abs(exact - turns) > 0.1 ? null : turns || 0;
 }
 
 /** Closed-loop stability, by the exact Nyquist count where it applies. */

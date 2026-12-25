@@ -52,7 +52,7 @@ export class Diagram {
         wire(), g(),
       ];
     } else {
-      forward = [s.tab === 'freq' && s.view === 'plant' ? block('Gain', h('span', { class: 'math' }, '1')) : block('PID controller', pidLaw(s))];
+      forward = [s.tab === 'freq' && s.view === 'plant' ? block('Gain', h('span', { class: 'math' }, '1')) : block(s.tab === 'pid' && s.ts > 0 ? `PID, every ${fmt(s.ts)} s` : 'PID controller', pidLaw(s))];
       if (s.limit && s.tab === 'pid') {
         forward.push(wire(), block('Limits', h('span', { class: 'math' }, `±${fmt(s.umax)}`)));
       }

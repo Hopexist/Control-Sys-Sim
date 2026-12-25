@@ -95,7 +95,14 @@ test('root locus: lead–lag compensator, by slider and by dragging', async ({ p
   await expect(loopGain).not.toHaveValue('40');
   await loopGain.fill('40');
   if (isMobile) return;
-  const tag = (await page.locator('[data-handle=zc]').boundingBox())!;
+  // The plot redraws after the last change, so wait until the tag holds still.
+  let tag = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    const [a, b] = [await page.locator('[data-handle=zc]').boundingBox(), await page.locator('[data-handle=zc]').boundingBox()];
+    expect(a).not.toBeNull();
+    expect(b).toEqual(a);
+    tag = a!;
+  }).toPass();
   await page.mouse.move(tag.x + tag.width / 2, tag.y + tag.height / 2);
   await page.mouse.down();
   await page.mouse.move(tag.x + tag.width / 2 - 60, tag.y + tag.height / 2, { steps: 6 });
@@ -149,7 +156,7 @@ test('keyboard moves between tools and along the plot', async ({ page }) => {
 });
 
 test('nothing overflows the page in any tool', async ({ page }) => {
-  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=locus&shape=lead', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
+  for (const hash of ['', '#tab=ss&source=pendulum', '#tab=locus&shape=pid', '#tab=locus&shape=lead', '#ts=0.5', '#tab=compare', '#tab=freq&delay=2', '#preset=reactor&den=(s-1)(s%2B5)(s%2B20)&num=10&limit=true', '#limit=true&noise=3&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1']) {
     await page.goto('/');
     await page.goto(`/${hash}`);
     await expect(verdict(page)).toBeVisible();
@@ -203,4 +210,17 @@ test('pid: noise repeats, and a lower filter setting calms the control signal', 
   await expect(page.getByRole('spinbutton', { name: 'Derivative filter N' })).toHaveValue('10');
   await page.getByRole('spinbutton', { name: /Measurement noise/ }).fill('0');
   await expect(shake).toHaveCount(0);
+});
+
+test('pid: a slow sample time makes the loop unstable, and the tool names the limit', async ({ page }) => {
+  await page.goto('/');
+  const ts = page.getByRole('spinbutton', { name: /Sample time in seconds/ });
+  await ts.fill('0.3');
+  await expect(verdict(page)).toContainText('Stable');
+  const limit = Number.parseFloat((await page.locator('dl div', { hasText: 'Longest sample time' }).locator('dd').textContent())!);
+  expect(limit).toBeCloseTo(1.04, 1);
+  await ts.fill(String(limit * 1.05));
+  await expect(verdict(page)).toContainText(`Sample faster than every ${limit} s`);
+  await ts.fill('0');
+  await expect(page.getByText('Longest sample time')).toHaveCount(0);
 });

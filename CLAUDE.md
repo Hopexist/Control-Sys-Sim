@@ -19,7 +19,7 @@ Vite allows one preview server per project. Stop a running `npm run preview` bef
 
 ## Layout
 
-- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `frequency`, `tuning` → `robust` → `compare`.
+- `src/engine/` is pure numerics with no DOM access. `poly` → `tf` → `simulate`, `rootlocus`, `statespace`, `frequency`, `sampled`, `leadlag`, `noise`, `tuning` → `robust` → `compare`.
 - `src/state.ts` holds one flat state object of primitives, the presets, and the URL encoding.
 - `src/ui/` holds charts, form fields, the block diagram and number formatting.
 - `src/views/` has one file per tool. A view builds its DOM once and then only updates it in `update(state, plant)`.
@@ -29,6 +29,7 @@ Vite allows one preview server per project. Stop a running `npm run preview` bef
 
 - Polynomials are coefficient arrays in **descending** powers: `[1, 3, 2]` is s² + 3s + 2.
 - PID is parallel form, `Kp + Ki/s + Kd·s/(Tf·s + 1)` with `Tf = Kd/(Kp·N)`. N is the state key `filter`. The tuning rules assume `FILTER_N` = 10. Textbook rules use Kp, Ti, Td; convert with `fromStandard`.
+- With a sample time (`ts`), the PID tool uses `sampled.ts`: exact between samples, backward differences in the controller.
 - Dead time is exact in simulation, margins and sensitivity. It is a Padé approximation in closed-loop poles, root locus and state space, and the UI must say so where it shows.
 - `NaN` means "never happened" (such as settling time) and prints as a dash. `Infinity` means "no limit".
 - Plants must be strictly proper. `readPlant` returns a message for the user instead of throwing.

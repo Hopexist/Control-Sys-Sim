@@ -38,6 +38,8 @@ export const DEFAULTS = {
   umax: 2,
   aw: true,
   tend: 0,
+  /** Sample time of the PID in seconds. Zero runs it continuously. */
+  ts: 0,
   k: 2,
   shape: 'gain' as 'gain' | 'pid' | 'lead',
   /** Lead–lag compensator (s + zc)/(s + pc) in the root-locus tool. */
@@ -89,7 +91,7 @@ const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
 };
 /** Values that must be positive for the calculations to make sense. */
 const POSITIVE = new Set(['umax', 'zeta', 'wn', 'q', 'r', 'speed', 'maxMs', 'filter', 'zc', 'pc']);
-const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread', 'noise', 'seed']);
+const NON_NEGATIVE = new Set(['delay', 'tend', 'k', 'maxU', 'spread', 'noise', 'seed', 'ts']);
 /** Largest accepted values, where the general limit would be too loose. */
 export const MAX: Partial<Record<keyof State, number>> = { spread: 90, filter: 1000, noise: 100 };
 

@@ -13,8 +13,8 @@
 | 3 | Cohen–Coon and SIMC rules | Done |
 | 4 | Measurement noise and filter | Done |
 | 5 | Lead–lag in root locus | Done |
-| 6 | Discrete-time PID | In progress |
-| 7 | Fit a model to step data | |
+| 6 | Discrete-time PID | Done |
+| 7 | Fit a model to step data | In progress |
 | 8 | Explanations and worked examples | |
 | 9 | Accessibility and speed | |
 
@@ -26,6 +26,7 @@
 4. **Measurement noise.** The PID tool can add seeded noise to the measurement, with a set size. The same settings always give the same trace. The derivative filter N is adjustable. The readouts say how much the noise shakes the control signal, and that number matches theory.
 5. **Lead–lag compensator.** The root-locus tool offers a compensator with one zero and one pole that can be dragged on the plot or set by sliders. It says whether the result is lead or lag, and how much phase it adds. The locus matches python-control.
 6. **Discrete-time PID.** The PID tool can run the controller at a sample time. The output between samples is exact. The tool shows the largest stable sample time. Results match SciPy's exact discretization.
+7. **Fit a model to step data.** The reader pastes CSV with time and output, and gives the size of the input step. The tool fits gain, time constant and dead time, plots data against model, says how good the fit is, and can use the model as the plant. Bad input gets a message that says what to fix. The fit recovers known plants, also from noisy data, and agrees with SciPy.
 
 ## Decisions
 
@@ -38,3 +39,6 @@
 - Noise is a held random value, 50 per plant time scale, so the same seed gives the same disturbance whatever the gains are. The step figures come from a run without noise, because a settling time in noise means nothing.
 - The noise readout is integrated between the jumps. Sampling just after each jump read 15 % too high against the spectrum.
 - The compensator is (s + z)/(s + p). It equals a PD controller with a filter, exactly, so the existing simulator runs it.
+- The sampled PID uses backward differences for integral and derivative, holds its output between samples, and has no computing delay. The plant is propagated exactly by matrix exponentials.
+- Stability of the sampled loop is a Nyquist count around the unit circle. It stays cheap with long dead time, where the state matrix would be large.
+- Sampling belongs to the PID tool only. The other tools treat the controller as continuous.

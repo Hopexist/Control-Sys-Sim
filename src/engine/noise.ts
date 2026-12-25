@@ -37,9 +37,11 @@ export function measurementNoise(g: TF, duration: number, sd: number, seed: numb
 export function rmsDifference(a: LoopResult, b: LoopResult): number {
   let sum = 0;
   let time = 0;
+  // A sampled run has two points at each jump, so equal grids are compared point by point.
+  const same = a.t.length === b.t.length && a.t.every((v, i) => v === b.t[i]);
   for (let i = 1; i < a.t.length; i++) {
-    const p = a.u[i - 1] - sampleAt(b.t, b.u, a.t[i - 1]);
-    const q = a.uBefore[i] - sampleAt(b.t, b.u, a.t[i]);
+    const p = a.u[i - 1] - (same ? b.u[i - 1] : sampleAt(b.t, b.u, a.t[i - 1]));
+    const q = a.uBefore[i] - (same ? b.uBefore[i] : sampleAt(b.t, b.u, a.t[i]));
     if (!Number.isFinite(p) || !Number.isFinite(q)) continue;
     const dt = a.t[i] - a.t[i - 1];
     sum += (dt * (p * p + p * q + q * q)) / 3;

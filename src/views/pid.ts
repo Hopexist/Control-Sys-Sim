@@ -1,6 +1,7 @@
 import { measurementNoise, rmsDifference } from '../engine/noise';
 import { type LoopOptions, type LoopResult, autoDuration, simulateLoop, stepMetrics } from '../engine/simulate';
-import { type PID, type TF, actionSign, closedLoopPoles, isStable, margins, maxRe, pidTF, series } from '../engine/tf';
+import { isSampledStable, longestSampleTime, sampledLoop, sampledMargins, simulateSampled } from '../engine/sampled';
+import { type PID, type TF, actionSign, closedLoopPoles, freqRange, isStable, margins, maxRe, pidTF, series } from '../engine/tf';
 import { scoringDisturbance, zieglerNicholsReaction, zieglerNicholsUltimate } from '../engine/tuning';
 import { FILTER_N, type State, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
@@ -33,6 +34,7 @@ export function pidView(store: Store): View {
   const umax = slider(store, { key: 'umax', label: 'Limit', name: 'Control signal limit', min: 0.1, max: 100, log: true });
   const aw = toggle(store, 'aw', 'Anti-windup', 'Stops the integral growing while the signal is at its limit');
   const limits = h('div', { class: 'sub' }, umax.el, aw.el);
+  const ts = slider(store, { key: 'ts', label: 'Sample time', name: 'Sample time in seconds, zero for a continuous controller', hint: '0 is continuous', min: 0.001, max: 10, log: true, zero: true, unit: 's' });
   const tend = slider(store, { key: 'tend', label: 'Plot length', name: 'Plot length in seconds, zero for automatic', hint: '0 is automatic', min: 0.1, max: 1000, log: true, zero: true, unit: 's' });
 
   let plant: TF | null = null;
@@ -53,7 +55,7 @@ export function pidView(store: Store): View {
 
   const controls = h('div', { class: 'controls' },
     h('h2', {}, 'PID gains'), ...fields.map((f) => f.el), zn, znNote,
-    h('h2', {}, 'Conditions'), ...options.map((f) => f.el), limits, noise.el, h('div', { class: 'noise-more' }, reseed, h('p', { class: 'note-text' }, 'The step figures leave the noise out. Lower the derivative filter N to calm the control signal.')), tend.el);
+    h('h2', {}, 'Conditions'), ...options.map((f) => f.el), limits, ts.el, noise.el, h('div', { class: 'noise-more' }, reseed, h('p', { class: 'note-text' }, 'The step figures leave the noise out. Lower the derivative filter N to calm the control signal.')), tend.el);
 
   const yChart = new LineChart('Step response', '', 'tall');
   const uChart = new LineChart('Control signal', '', 'short');
@@ -65,13 +67,15 @@ export function pidView(store: Store): View {
   const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }, ...(measured ? [{ name: 'Measured', t: run.t, y: measured }] : []), { name: 'Control u', t: run.t, y: run.u }] : []), () => tMax);
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), uChart.el, info, table);
   let lastPlant = '';
+  let limitKey = '';
+  let longest = 0;
 
   return {
     controls,
     plots,
     update(s, g) {
       plant = g;
-      [...fields, ...options, umax, aw, noise, tend].forEach((f) => f.sync(s));
+      [...fields, ...options, umax, aw, ts, noise, tend].forEach((f) => f.sync(s));
       limits.hidden = !s.limit;
       reseed.parentElement!.hidden = s.noise === 0;
       const sig = JSON.stringify(g);
@@ -85,7 +89,13 @@ export function pidView(store: Store): View {
       const pid = pidOf(s);
       const loop = series(pidTF(pid), g);
       const poles = closedLoopPoles(loop);
-      const stable = isStable(poles);
+      const sampling = s.ts > 0;
+      const stable = sampling ? isSampledStable(g, pid, s.ts) : isStable(poles);
+      if (sampling && limitKey !== JSON.stringify([g, pid])) {
+        limitKey = JSON.stringify([g, pid]);
+        longest = longestSampleTime(g, pid);
+      }
+      const simulate = (o: LoopOptions) => (sampling ? simulateSampled(o, s.ts) : simulateLoop(o));
       const T = s.tend > 0 ? s.tend : autoDuration(g, pid, s.dom);
       const withLoad = s.load && stable;
       tMax = withLoad ? 2 * T : T;
@@ -95,22 +105,24 @@ export function pidView(store: Store): View {
         derivativeOnMeasurement: s.dom, antiWindup: s.aw, ...(s.limit ? { uMin: -s.umax, uMax: s.umax } : {}),
       };
       // The step figures describe the design, so they come from a run without noise.
-      const clean = simulateLoop(setup);
+      const clean = simulate(setup);
       const n = s.noise > 0 ? measurementNoise(g, tMax, s.noise / 100, s.seed) : null;
-      run = n ? simulateLoop({ ...setup, noise: n }) : clean;
+      run = n ? simulate({ ...setup, noise: n }) : clean;
       measured = n ? run.measured : null;
       const m = stepMetrics(clean.t, clean.y, 1, T);
       const events = withLoad ? [{ t: T, label: `Load of ${fmt(load)}` }] : [];
-      const mg = margins(loop);
+      const mg = sampling ? sampledMargins(sampledLoop(g, pid, s.ts), freqRange(loop)[0], s.ts) : margins(loop);
       const off = pid.kp === 0 && pid.ki === 0 && pid.kd === 0;
       let d: { tone: 'good' | 'warn' | 'bad'; text: string };
-      if (!stable) {
+      if (!stable && sampling && !off) {
+        d = { tone: 'bad', text: longest > 0 ? `Unstable at this sample time. Sample faster than every ${fmt(longest)} s.` : 'Unstable, however fast the controller samples.' };
+      } else if (!stable) {
         const re = maxRe(poles);
         d = off
           ? { tone: 'warn', text: 'The controller is off. Raise a gain to close the loop.' }
           : { tone: 'bad', text: re < 1e-6 ? 'On the edge of instability. The loop never settles.' : `Unstable. The swing or drift doubles every ${fmt(Math.LN2 / re)} s.` };
       } else if (s.limit && run.diverged) d = { tone: 'bad', text: 'The control signal hits its limit and the plant runs away.' };
-      else if (run.coarse) d = { tone: 'warn', text: 'The gains are too fast to simulate over this length. Shorten the plot.' };
+      else if (run.coarse) d = { tone: 'warn', text: sampling ? 'The plot is too long for this sample time. Shorten the plot.' : 'The gains are too fast to simulate over this length. Shorten the plot.' };
       else d = off ? { tone: 'warn', text: 'The controller is off. Raise a gain to close the loop.' }
         : pid.kp * actionSign(g) < 0 ? { tone: 'warn', text: 'Stable, but the proportional gain has the wrong sign for this plant.' }
         : describe(mg.ms, m.settlingTime, m.overshoot);
@@ -140,6 +152,7 @@ export function pidView(store: Store): View {
           ['Gain margin', stable ? (mg.gainMargin === Infinity ? 'No limit' : `× ${fmt(mg.gainMargin)}`) : '–', 'How far the loop gain can change before the loop turns unstable'],
           ['Phase margin', stable ? withUnit(mg.phaseMargin, '°') : '–', 'Extra phase lag the loop can take'],
           ['Sensitivity peak', stable ? fmt(mg.ms) : '–', 'Below 2 is robust'],
+          ...(sampling ? [['Longest sample time', longest === Infinity ? 'No limit' : longest > 0 ? withUnit(longest, 's') : '–', 'Slower sampling than this makes the loop unstable'] as [string, string, string]] : []),
           ['Peak control', fmt(run.u.reduce((a, b) => Math.max(a, Math.abs(b)), 0)), 'Largest control signal in the plot'],
           ...(n && stable ? [['Shake from noise', fmt(rmsDifference(run, clean)), 'Typical size (RMS) of the noise in the control signal'] as [string, string, string]] : []),
         ])),

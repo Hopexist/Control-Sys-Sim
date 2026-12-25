@@ -4,7 +4,7 @@ Design a feedback loop in the browser and see its step response as you change it
 
 | Tool | What it does |
 |---|---|
-| **PID** | Tune gains with sliders. Shows the output, the control signal, stability margins, load disturbances, actuator limits, anti-windup and measurement noise. |
+| **PID** | Tune gains with sliders. Shows the output, the control signal, stability margins, load disturbances, actuator limits, anti-windup, measurement noise, and a controller that samples at intervals. |
 | **State space** | Place poles or solve LQR for a transfer function, an inverted pendulum or your own matrices, with an optional state estimator. |
 | **Root locus** | Drag a closed-loop pole to set the gain, and the pole and zero of a lead–lag compensator. Lists asymptotes, breakaway points and axis crossings. |
 | **Frequency** | Bode and Nyquist plots with the margins marked, bandwidth, delay margin and a Nyquist count of unstable poles. |
@@ -35,7 +35,7 @@ The optimizer is judged on the criterion it minimizes, so read the other rows to
 
 The numerics are written for this project and tested against SciPy, python-control and closed-form solutions. Simulation treats dead time exactly. Root locus, state space and closed-loop poles use a Padé approximation of it.
 
-Limits: single input and single output, plant order up to 8, continuous-time controllers. This is a design and teaching aid. Verify a tuning on your own system before you rely on it.
+Limits: single input and single output, plant order up to 8, continuous-time controllers except in the PID tool. This is a design and teaching aid. Verify a tuning on your own system before you rely on it.
 
 ## Tests
 
