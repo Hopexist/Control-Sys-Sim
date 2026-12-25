@@ -61,12 +61,15 @@ export const DEFAULTS = {
   maxU: 0,
   /** Plant uncertainty in percent for the robustness test. */
   spread: 20,
+  /** Classical rule shown beside Ziegler–Nichols. */
+  second: 'simc' as 'tl' | 'cc' | 'simc',
 };
 export type State = typeof DEFAULTS;
 
 const CHOICES: Partial<Record<keyof State, readonly string[]>> = {
   tab: ['pid', 'ss', 'locus', 'freq', 'compare'],
   view: ['loop', 'plant'],
+  second: ['tl', 'cc', 'simc'],
   preset: [...PRESETS.map((p) => p.id), 'custom'],
   shape: ['gain', 'pid'],
   source: ['plant', 'pendulum', 'custom'],

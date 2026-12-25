@@ -44,7 +44,7 @@ The comparison must stay fair: same loop, horizon and metrics for each method. T
 
 ## Interface rules
 
-- Each tuning method keeps one pen colour in every chart: `--pen-zn`, `--pen-opt`, `--pen-tl`, `--pen-mine`. They passed a colour-blind check in both themes, so re-check if you change one.
+- Each tuning method keeps one pen colour in every chart: `--pen-zn`, `--pen-opt`, `--pen-alt` (the chosen second rule), `--pen-mine`. They passed a colour-blind check in both themes, so re-check if you change one.
 - Dark colours appear twice in `style.css` (theme button, and system setting). Change both.
 - B612 is for the interface. STIX Two (`.math`, `.formula`) is for mathematics only.
 - Text is sentence case, plain and short. Errors say what to fix.

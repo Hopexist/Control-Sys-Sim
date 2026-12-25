@@ -14,6 +14,12 @@ type Good = Extract<Candidate, { ok: true }>;
 const meta = (id: MethodId) => METHODS.find((m) => m.id === id)!;
 const GOALS = { both: 'setpoint step and load', setpoint: 'setpoint step', disturbance: 'load disturbance' } as const;
 
+const ABOUT = {
+  simc: 'SIMC, by Skogestad, shortens the plant to one or two lags with dead time, then tunes for a smooth, robust response.',
+  cc: 'Cohen–Coon fits one lag with dead time to the open-loop step response. It aims for quick load recovery, so expect overshoot.',
+  tl: 'Tyreus–Luyben starts from the ultimate gain like Ziegler–Nichols, with less gain and slower integral action.',
+};
+
 export function compareView(store: Store): View {
   const fields = [
     segmented(store, 'structure', 'Controller', [['PI', 'PI'], ['PID', 'PID']]),
@@ -25,10 +31,12 @@ export function compareView(store: Store): View {
   ];
   const budget = h('p', { class: 'note-text' });
   const spread = slider(store, { key: 'spread', label: 'Plant uncertainty', name: 'Plant uncertainty in percent', hint: 'Robustness test', min: 0, max: 50, zero: true, cap: 90, unit: '%' });
-  fields.push(spread);
+  const second = select(store, 'second', 'Second rule', [['simc', 'SIMC'], ['cc', 'Cohen–Coon'], ['tl', 'Tyreus–Luyben']]);
+  const about = h('p', { class: 'note-text' });
+  fields.push(spread, second);
   const controls = h('div', { class: 'controls' }, h('h2', {}, 'Optimization'), ...fields.slice(0, 1).map((f) => f.el), ...fields.slice(2, 6).map((f) => f.el), budget,
     h('h2', {}, 'Robustness'), spread.el,
-    h('h2', {}, 'Classical rule'), fields[1].el,
+    h('h2', {}, 'Classical rules'), fields[1].el, second.el, about,
     h('p', { class: 'note-text' }, 'ITAE weights the error by time, so it punishes slow tails. IAE counts all error equally. ISE punishes large errors most.'));
 
   const yChart = new LineChart('Step, then a load disturbance', '', 'tall');
@@ -104,8 +112,9 @@ export function compareView(store: Store): View {
     plots,
     update(s: State, plant: TF) {
       fields.forEach((f) => f.sync(s));
+      about.textContent = ABOUT[s.second];
       const q: CompareRequest = {
-        plant, mine: pidOf(s), structure: s.structure, znRule: s.rule, criterion: s.criterion, goal: s.goal,
+        plant, mine: pidOf(s), structure: s.structure, znRule: s.rule, second: s.second, criterion: s.criterion, goal: s.goal,
         maxMs: s.maxMs, maxU: s.maxU, derivativeOnMeasurement: s.dom, spread: s.spread / 100,
       };
       const next = JSON.stringify(q);

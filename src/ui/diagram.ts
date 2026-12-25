@@ -3,7 +3,7 @@ import { type State } from '../state';
 import { penKey } from './chart';
 import { fmt, h, svg } from './dom';
 import { tfNode, v } from './math';
-import { METHODS } from './methods';
+import { chosenMethods } from './methods';
 
 const wire = (cls = '') => h('span', { class: `wire ${cls}`, 'aria-hidden': 'true' }, svg('svg', { viewBox: '0 0 8 10' }, svg('path', { d: 'M0 0L8 5L0 10Z' })));
 const signal = (name: string) => h('span', { class: 'signal' }, v(name));
@@ -46,7 +46,7 @@ export class Diagram {
       forward.push(wire(), g());
     } else if (s.tab === 'compare') {
       forward = [
-        block('Controller', h('ul', { class: 'pens' }, ...METHODS.map((m) => h('li', {}, penKey(m), m.short)))),
+        block('Controller', h('ul', { class: 'pens' }, ...chosenMethods(s.second).map((m) => h('li', {}, penKey(m), m.name)))),
         wire(), g(),
       ];
     } else {

@@ -66,6 +66,7 @@ export function reactionCurve(g: TF): Reaction | { reason: string } {
   }
   const mid = (t[at] + t[at - 1]) / 2;
   const deadTime = mid - (sign * (y[at] + y[at - 1])) / 2 / slope;
+  if (!Number.isFinite(deadTime)) return { reason: 'the open-loop step response is too abrupt to read a slope from' };
   if (deadTime < 1e-3 * timeScale(g)) {
     return { reason: 'the open-loop step response has no dead time, so the method asks for infinite gain' };
   }
@@ -110,6 +111,73 @@ export function tyreusLuyben(g: TF, s: Structure, n = 10): RuleResult {
     ? fromStandard(u.ku / 3.2, 2.2 * u.tu, 0, n)
     : fromStandard(u.ku / 2.2, 2.2 * u.tu, u.tu / 6.3, n);
   return { ok: true, pid };
+}
+
+/** First-order-plus-dead-time rule, aimed at a quarter-decay response to a load. */
+export function cohenCoon(g: TF, s: Structure, n = 10): RuleResult {
+  const r = reactionCurve(g);
+  if ('reason' in r) return { ok: false, reason: r.reason };
+  const gain = dcGain(g);
+  if (!Number.isFinite(gain)) return { ok: false, reason: 'the plant integrates, and the rule needs one that settles' };
+  if (gain === 0) return { ok: false, reason: 'the plant has no steady-state gain' };
+  const L = r.deadTime;
+  const x = L / (gain / r.slope); // dead time over time constant
+  const k = 1 / (gain * x);
+  const pid =
+    s === 'P' ? fromStandard(k * (1 + x / 3), Infinity, 0, n)
+    : s === 'PI' ? fromStandard(k * (0.9 + x / 12), (L * (30 + 3 * x)) / (9 + 20 * x), 0, n)
+    : fromStandard(k * (4 / 3 + x / 4), (L * (32 + 6 * x)) / (13 + 8 * x), (4 * L) / (11 + 2 * x), n);
+  return { ok: true, pid };
+}
+
+export interface HalfRule {
+  /** k' = k/τ1, which stays finite for an integrating plant. */
+  slope: number;
+  /** Infinity for an integrating plant. */
+  tau1: number;
+  tau2: number;
+  theta: number;
+}
+
+/** Reduce a plant to first (PI) or second order (PID) with Skogestad's half rule. */
+export function halfRule(g: TF, order: 1 | 2): HalfRule | { reason: string } {
+  const poles = roots(g.den);
+  const zeros = roots(g.num);
+  const tol = 1e-9;
+  if (poles.some((p) => p.re > tol)) return { reason: 'the plant is unstable, and the rule covers stable ones' };
+  if ([...poles, ...zeros].some((p) => Math.abs(p.im) > 1e-6 * cabs(p) && cabs(p) > tol)) {
+    return { reason: 'the plant has complex poles or zeros, and the rule needs real ones' };
+  }
+  if (zeros.some((z) => z.re <= tol)) return { reason: 'the plant has a zero in the left half-plane, which this form of the rule leaves out' };
+  const atZero = poles.filter((p) => cabs(p) <= tol).length;
+  if (atZero > 1) return { reason: 'the plant has two or more integrators' };
+  const lags = poles.filter((p) => cabs(p) > tol).map((p) => -1 / p.re).sort((a, b) => b - a);
+  if (atZero) lags.unshift(Infinity);
+  const last = (p: number[]) => [...p].reverse().find((c) => c !== 0)!;
+  const k = last(g.num) / last(g.den);
+  // Split the largest neglected lag between dead time and the smallest kept lag.
+  const kept = lags.slice(0, order);
+  const rest = lags.slice(order);
+  const half = (rest[0] ?? 0) / 2;
+  kept[kept.length - 1] += half;
+  const theta = g.delay + half + rest.slice(1).reduce((a, b) => a + b, 0) + zeros.reduce((a, z) => a + 1 / z.re, 0);
+  const tau1 = kept[0];
+  return { slope: tau1 === Infinity ? k : k / tau1, tau1, tau2: kept[1] ?? 0, theta };
+}
+
+/** Skogestad's rule with the recommended closed-loop time constant, equal to the effective dead time. */
+export function simc(g: TF, s: Structure, n = 10): RuleResult {
+  if (s === 'P') return { ok: false, reason: 'the rule covers PI and PID only' };
+  const m = halfRule(g, s === 'PI' ? 1 : 2);
+  if ('reason' in m) return { ok: false, reason: m.reason };
+  if (m.theta < 1e-3 * timeScale(g)) {
+    return { ok: false, reason: 'the simplified plant has no dead time, so the rule asks for infinite gain' };
+  }
+  const kc = 1 / (m.slope * 2 * m.theta);
+  const ti = Math.min(m.tau1, 8 * m.theta);
+  // The rule is for the series form. Convert it to the ideal one.
+  const f = 1 + m.tau2 / ti;
+  return { ok: true, pid: fromStandard(kc * f, ti * f, m.tau2 / f, n) };
 }
 
 export type Criterion = 'ITAE' | 'IAE' | 'ISE';

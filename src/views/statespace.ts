@@ -151,7 +151,7 @@ export function stateSpaceView(store: Store): View {
       yChart.update({
         series: [
           { id: 'y', label: 'Output', pen: '--pen-mine', t: run.t, y: run.y },
-          ...(run.yHat ? [{ id: 'yh', label: 'Estimated output', pen: '--pen-tl', t: run.t, y: run.yHat, dash: '6 4' }] : []),
+          ...(run.yHat ? [{ id: 'yh', label: 'Estimated output', pen: '--pen-alt', t: run.t, y: run.yHat, dash: '6 4' }] : []),
         ],
         tMax: T, refs: [{ y: 1, label: 'Setpoint 1' }], summary: `Step response under state feedback. ${status.textContent}`,
       });

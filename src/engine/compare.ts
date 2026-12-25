@@ -4,16 +4,19 @@ import { type Spread, spreadTest } from './robust';
 import { type PID, type TF, margins, pidTF, series, timeScale } from './tf';
 import {
   type Criterion, type Goal, type RuleResult, type Structure, criterionCost, defaultMaxU, optimize,
-  scoringDisturbance, tyreusLuyben, zieglerNicholsReaction, zieglerNicholsUltimate,
+  scoringDisturbance, tyreusLuyben, zieglerNicholsReaction, zieglerNicholsUltimate, cohenCoon, simc,
 } from './tuning';
 
-export type MethodId = 'zn' | 'opt' | 'tl' | 'mine';
+export type SecondRule = 'tl' | 'cc' | 'simc';
+export type MethodId = 'zn' | 'opt' | SecondRule | 'mine';
 
 export interface CompareRequest {
   plant: TF;
   mine: PID;
   structure: Structure;
   znRule: 'ultimate' | 'reaction';
+  /** Classical rule shown beside Ziegler–Nichols. */
+  second: SecondRule;
   criterion: Criterion;
   goal: Goal;
   maxMs: number;
@@ -57,9 +60,9 @@ export function compareTunings(q: CompareRequest): CompareResult {
   const dom = q.derivativeOnMeasurement;
   const maxU = q.maxU > 0 ? q.maxU : defaultMaxU(plant);
   const zn = q.znRule === 'ultimate' ? zieglerNicholsUltimate(plant, structure) : zieglerNicholsReaction(plant, structure);
-  const tl = tyreusLuyben(plant, structure);
+  const rules = { tl: tyreusLuyben(plant, structure), cc: cohenCoon(plant, structure), simc: simc(plant, structure) };
   const stable = (p: PID) => isLoopStable(series(pidTF(p), plant));
-  const starts = [zn, tl].flatMap((r) => (r.ok && stable(r.pid) ? [r.pid] : []));
+  const starts = [zn, rules.tl, rules.cc, rules.simc].flatMap((r) => (r.ok && stable(r.pid) ? [r.pid] : []));
 
   const run = (duration: number) => optimize({
     plant, structure, criterion: q.criterion, goal: q.goal, maxMs: q.maxMs, maxU, duration, starts, derivativeOnMeasurement: dom,
@@ -107,7 +110,7 @@ export function compareTunings(q: CompareRequest): CompareResult {
     candidates: [
       build('zn', zn),
       build('opt', stable(best.pid) ? { ok: true, pid: best.pid } : { ok: false, reason: 'no stabilizing gains were found for this plant' }),
-      build('tl', tl),
+      build(q.second, rules[q.second]),
       build('mine', { ok: true, pid: q.mine }),
     ],
     loadAt: duration, load, maxU, feasible: best.feasible, evaluations,

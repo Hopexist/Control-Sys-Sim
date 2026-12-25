@@ -148,3 +148,13 @@ test('compare: robustness test covers the varied plants', async ({ page }) => {
   await expect(section).toContainText('27 plants', { timeout: 15000 });
   await expect(section.getByRole('row', { name: /Unstable plants/ })).toContainText('1 of 27');
 });
+
+test('compare: swaps the second rule', async ({ page }) => {
+  await page.goto('/#tab=compare');
+  const table = page.getByRole('table').first();
+  await expect(table.getByRole('columnheader', { name: 'SIMC' })).toBeVisible({ timeout: 15000 });
+  await page.getByLabel('Second rule').selectOption('cc');
+  await expect(table.getByRole('columnheader', { name: 'Cohen–Coon' })).toBeVisible({ timeout: 15000 });
+  await page.getByLabel('Plant', { exact: true }).selectOption('motor');
+  await expect(table).toContainText('the plant integrates', { timeout: 15000 });
+});

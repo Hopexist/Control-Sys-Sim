@@ -17,7 +17,7 @@
   --bad: #b3261e;
   --pen-zn: #d9541e;
   --pen-opt: #1f6fd0;
-  --pen-tl: #00a383;
+  --pen-alt: #00a383;
   --pen-mine: #a02c86;
   --ui: 'B612', system-ui, sans-serif;
   --math: 'STIX Two Text', 'Cambria Math', Georgia, serif;
@@ -41,7 +41,7 @@
   --bad: #ff938a;
   --pen-zn: #e8702f;
   --pen-opt: #3f90ea;
-  --pen-tl: #12b89a;
+  --pen-alt: #12b89a;
   --pen-mine: #c04fa8;
 }
 @media (prefers-color-scheme: dark) {
@@ -64,7 +64,7 @@
     --bad: #ff938a;
     --pen-zn: #e8702f;
     --pen-opt: #3f90ea;
-    --pen-tl: #12b89a;
+    --pen-alt: #12b89a;
     --pen-mine: #c04fa8;
   }
 }
