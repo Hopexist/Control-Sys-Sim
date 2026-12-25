@@ -252,6 +252,13 @@ main:focus { outline: none; }
 .readout dt { color: var(--muted); flex: none; }
 .readout dd { text-align: right; overflow-wrap: anywhere; }
 
+.guide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 48px; border-top: 1px solid var(--line); padding-top: 24px; }
+.guide > div { display: grid; gap: 10px; align-content: start; }
+.guide p { max-width: 70ch; }
+.guide ol { margin: 0; padding: 0 0 0 20px; display: grid; gap: 14px; }
+.guide li { padding-left: 4px; }
+.guide li button { margin-top: 6px; }
+
 .scroll { position: relative; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 caption { text-align: left; padding-bottom: 6px; color: var(--muted); }
@@ -303,6 +310,7 @@ thead th { white-space: nowrap; }
   .plots > *, .controls { order: 3; }
   .plots > .lead { order: 1; position: sticky; top: 0; z-index: 2; background: var(--bench); padding: 8px 0; }
   .controls { order: 2; }
+  .guide { order: 4; grid-template-columns: minmax(0, 1fr); }
   .wide { display: none; }
   .lead .tall, .lead .splane { height: 230px; }
   .status { min-height: 0; }

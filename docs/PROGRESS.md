@@ -15,8 +15,8 @@
 | 5 | Lead–lag in root locus | Done |
 | 6 | Discrete-time PID | Done |
 | 7 | Fit a model to step data | Done |
-| 8 | Explanations and worked examples | In progress |
-| 9 | Accessibility and speed | |
+| 8 | Explanations and worked examples | Done |
+| 9 | Accessibility and speed | In progress |
 
 ## What "done" means
 
@@ -28,6 +28,7 @@
 6. **Discrete-time PID.** The PID tool can run the controller at a sample time. The output between samples is exact. The tool shows the largest stable sample time. Results match SciPy's exact discretization.
 7. **Fit a model to step data.** The reader pastes CSV with time and output, and gives the size of the input step. The tool fits gain, time constant and dead time, plots data against model, says how good the fit is, and can use the model as the plant. Bad input gets a message that says what to fix. The fit recovers known plants, also from noisy data, and agrees with SciPy.
 8. **Explanations and worked examples.** Each of the six tools has a short text on what it shows and how to read it, and one worked example with steps to try. A button loads the example. Every number in an example is checked by a test against the engine, so the text cannot go stale.
+9. **Accessibility and speed.** Everything works from the keyboard, including the lead–lag handles. An automatic check (axe) finds no problem in any tool, in light and dark. One slider step takes under 50 ms of work on every preset in every tool, measured in the browser. The optimizer in Compare tuning runs in the background and is not part of that.
 
 ## Decisions
 
@@ -47,3 +48,4 @@
 - The recording is not in the link. It would make the link too long, and it may be private.
 - Using a fitted model sets PI gains by SIMC, because the old gains belong to another plant.
 - With six tools, the tabs wrap to two rows on a phone. A scrolling row would hide the last one.
+- Each step of a worked example is a button that sets the design, so the reader sees the figures appear. The browser tests check that every figure in the text shows up in the tool.

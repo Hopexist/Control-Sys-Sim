@@ -1,4 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
+import { GUIDES } from '../../src/ui/guide';
 
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
@@ -254,3 +255,24 @@ test('fit data: pasted rows, and messages that say what to fix', async ({ page }
   await page.getByRole('textbox', { name: 'Change of the input' }).fill('0');
   await expect(page.locator('.error', { hasText: 'It cannot be 0' })).toBeVisible();
 });
+
+test('fit data: its example leaves the plant of the other tools alone', async ({ page }) => {
+  await page.goto('/#tab=fit&preset=motor&num=10&den=s(s%2B1)(s%2B10)');
+  await page.getByRole('button', { name: 'Show step 2' }).click();
+  await expect(verdict(page)).toContainText('7.45');
+  await tab(page, 'PID').click();
+  await expect(page.getByRole('textbox', { name: 'Plant denominator' })).toHaveValue('s(s+1)(s+10)');
+});
+
+for (const [name, guide] of Object.entries(GUIDES)) {
+  test(`worked example, ${name}: the tool shows every figure in the text`, async ({ page }) => {
+    await page.goto(`/#tab=${name}`);
+    for (const [i, step] of guide.steps.entries()) {
+      await page.getByRole('button', { name: `Show step ${i + 1}` }).click();
+      for (const figure of step.see) {
+        expect(step.text).toContain(figure.replace(' °', '°'));
+        await expect(page.locator('.status, .readout, .scores').filter({ hasText: figure }).first()).toBeVisible({ timeout: 20_000 });
+      }
+    }
+  });
+}

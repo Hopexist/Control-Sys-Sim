@@ -23,7 +23,7 @@ export function readout(rows: [string, string, string?][]): HTMLElement {
 export const stepRows = (m: StepMetrics): [string, string, string?][] => [
   ['Rise time', withUnit(m.riseTime, 's'), 'From 10 % to 90 % of the setpoint'],
   ['Settling time', withUnit(m.settlingTime, 's'), 'Stays within 2 % of the setpoint from here on'],
-  ['Overshoot', `${fmt(m.overshoot)} %`, 'Peak beyond the setpoint'],
+  ['Overshoot', withUnit(m.overshoot, '%'), 'Peak beyond the setpoint'],
   ['Final error', fmt(Math.abs(m.steadyStateError) < 5e-4 ? 0 : m.steadyStateError), 'Setpoint minus the output at the end of the step'],
 ];
 

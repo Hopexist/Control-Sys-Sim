@@ -32,6 +32,9 @@ export function fitView(store: Store): View {
   let text = exampleData();
   let at = '5';
   let size = '10';
+  const example = () => {
+    [text, at, size] = [exampleData(), '5', '10'];
+  };
   const local = (put: (v: string) => void) => (v: string) => {
     put(v);
     store.set({});
@@ -43,7 +46,7 @@ export function fitView(store: Store): View {
   const swap = h('button', {
     type: 'button', onclick: () => {
       if (text.trim()) text = '';
-      else [text, at, size] = [exampleData(), '5', '10'];
+      else example();
       // A focused box is left alone, so empty it first.
       data.sync(store.state);
       if (!text) data.el.querySelector('textarea')!.focus();
@@ -83,6 +86,10 @@ export function fitView(store: Store): View {
   return {
     controls,
     plots,
+    load(values) {
+      example();
+      at = values.at ?? at;
+    },
     diagram: () => ({ model: fit && rounded(fit), size: number(size) }),
     update(s) {
       fields.forEach((f) => f.sync(s));

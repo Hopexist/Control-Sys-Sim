@@ -8,6 +8,7 @@ import { FILTER_N, DEFAULTS, PRESETS, type State, Store, decodeState, encodeStat
 import { Diagram } from './ui/diagram';
 import { h } from './ui/dom';
 import { entry, select } from './ui/fields';
+import { guide } from './ui/guide';
 import { compareView } from './views/compare';
 import { fitView } from './views/fit';
 import { frequencyView } from './views/frequency';
@@ -28,6 +29,7 @@ const TABS: { id: State['tab']; name: string; make: (s: Store) => View }[] = [
 const store = new Store(decodeState(location.hash));
 let plant: TF = readPlant(store.state).plant ?? readPlant(DEFAULTS).plant!;
 const views = new Map<string, View>();
+const guides = new Map<string, HTMLElement>();
 const diagram = new Diagram();
 
 const tabs = TABS.map((t) => h('button', {
@@ -121,10 +123,11 @@ function render() {
   if (!view) {
     view = TABS.find((t) => t.id === s.tab)!.make(store);
     views.set(s.tab, view);
+    guides.set(s.tab, guide(s.tab, store, view));
   }
   if (shown !== s.tab) {
     shown = s.tab;
-    workspace.replaceChildren(view.plots, view.controls);
+    workspace.replaceChildren(view.plots, view.controls, guides.get(s.tab)!);
     workspace.setAttribute('aria-labelledby', `tab-${s.tab}`);
   }
   view.update(s, plant);
