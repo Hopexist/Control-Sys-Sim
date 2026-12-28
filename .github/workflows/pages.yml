@@ -1,5 +1,5 @@
 name: Deploy to Pages
-# Manual, because it fails until Pages is switched on in the repository settings.
+# Manual, so that a merge does not change the live site by itself. Needs Pages → Source set to GitHub Actions.
 on: workflow_dispatch
 permissions:
   contents: read

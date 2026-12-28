@@ -38,4 +38,4 @@ The subject supplies the look: a chart recorder in a process-control room.
 
 ## Not included
 
-MIMO design, discrete-time controllers, nonlinear plants other than actuator limits, accounts or saved projects.
+MIMO design, discrete-time controllers outside the PID tool, nonlinear plants other than actuator limits, accounts or saved projects.
