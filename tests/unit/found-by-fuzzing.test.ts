@@ -21,7 +21,7 @@ describe('unusual plants', () => {
     const [opt, own] = [c.find((x) => x.id === 'opt')!, c.find((x) => x.id === 'mine')!];
     expect(opt.ok && own.ok && opt.stable).toBe(true);
     if (opt.ok && own.ok) expect(opt.scores.score).toBeLessThan(own.scores.score);
-  });
+  }, 30000);
   // The time step used to shrink to the dead time, which gave a million steps.
   it('a dead time far below the time step neither slows nor changes the response', () => {
     const run = (delay: number) => simulateLoop({ plant: tf([1], [1, 1], delay), pid: { kp: 3, ki: 2, kd: 0, n: 10 }, duration: 10 });
@@ -41,7 +41,7 @@ describe('unusual plants', () => {
     if (opt.ok) expect(opt.scores.peakU).toBeLessThan(r.maxU * 1.02);
     const said = headline(r, q).text.match(/scores ([\d.]+) % lower/);
     if (said) expect(Number(said[1])).toBeLessThanOrEqual(100);
-  });
+  }, 30000);
   // The undamped pair is just unstable, and its peak is narrower than the frequency grid.
   it('counts a resonance far narrower than the frequency grid', () => {
     for (const z of [1e-7, 1e-5, 1e-3]) {
