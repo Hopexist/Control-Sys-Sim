@@ -19,7 +19,8 @@ test('PID: changing gains changes the response and the verdict', async ({ page }
   const before = await trace.getAttribute('d');
   await page.getByRole('spinbutton', { name: 'Proportional gain' }).fill('60');
   await expect(verdict(page)).toContainText('Unstable');
-  expect(await trace.getAttribute('d')).not.toBe(before);
+  // The chart draws one frame after the verdict.
+  await expect.poll(() => trace.getAttribute('d')).not.toBe(before);
   await page.getByRole('button', { name: 'Use Ziegler–Nichols gains' }).click();
   await expect(verdict(page)).toContainText('Stable');
   await expect(page.getByRole('spinbutton', { name: 'Proportional gain' })).toHaveValue('4.8');
