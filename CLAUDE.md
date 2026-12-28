@@ -47,6 +47,8 @@ The comparison must stay fair: same loop, horizon and metrics for each method. T
 
 - Each tuning method keeps one pen colour in every chart: `--pen-zn`, `--pen-opt`, `--pen-alt` (the chosen second rule), `--pen-mine`. They passed a colour-blind check in both themes, so re-check if you change one.
 - Worked examples live in `src/ui/guide.ts`. Figures in `see` must appear in the tool, and a browser test checks them.
+- Everything the reader sets goes in the right column, and everything it causes on the left. The main plot and its verdict must fit in 1366 × 700; a browser test checks this.
+- On a phone, the buttons in panels are at least 44 px high, and the score table shows every method without scrolling.
 - Dark colours appear twice in `style.css` (theme button, and system setting). Change both.
 - B612 is for the interface. STIX Two (`.math`, `.formula`) is for mathematics only.
 - Text is sentence case, plain and short. Errors say what to fix.

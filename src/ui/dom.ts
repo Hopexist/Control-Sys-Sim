@@ -41,4 +41,4 @@ export function fmt(v: number, digits = 3): string {
   return s.replace('-', '−');
 }
 
-export const withUnit = (v: number, unit: string) => (Number.isFinite(v) ? `${fmt(v)} ${unit}` : fmt(v));
+export const withUnit = (v: number, unit: string) => (Number.isFinite(v) ? `${fmt(v)}${unit === '°' ? '' : ' '}${unit}` : fmt(v));

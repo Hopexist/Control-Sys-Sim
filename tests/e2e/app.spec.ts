@@ -299,3 +299,52 @@ test('pid: margins of a stable loop never read as infinite or negative', async (
   await page.goto('./#preset=custom&num=1&den=s%2B1&tab=pid&kp=0.5&ki=0&kd=0');
   await expect(page.locator('.readout:visible').filter({ hasText: 'Phase margin' })).toContainText('No limit');
 });
+
+test('the plot and the verdict fit on a laptop screen in every tool', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone stacks everything');
+  await page.setViewportSize({ width: 1366, height: 700 });
+  for (const tab of ['pid', 'ss', 'locus', 'freq', 'compare']) {
+    await page.goto('about:blank');
+    await page.goto(`./#tab=${tab}`);
+    await expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 30000 });
+    const box = (await page.locator('.lead .verdict').boundingBox())!;
+    expect(box.y + box.height, tab).toBeLessThanOrEqual(700);
+  }
+});
+
+test('the guide button leads to the worked example', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Guide' }).click();
+  await expect(page.getByRole('heading', { name: 'How to read this' })).toBeInViewport();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Show step 1' })).toBeFocused();
+});
+
+test('pid: reset brings back the gains of the chosen plant', async ({ page }) => {
+  await page.goto('./#preset=heater&num=2&den=10s%2B1&delay=2&kp=1.4&ki=0.14&kd=1');
+  const reset = page.getByRole('button', { name: 'Reset gains' });
+  const kp = page.getByRole('spinbutton', { name: 'Proportional gain' });
+  await expect(reset).toBeDisabled();
+  await kp.fill('9');
+  await reset.click();
+  await expect(kp).toHaveValue('1.4');
+  // A plant that the reader typed has no gains to go back to.
+  await page.getByRole('textbox', { name: 'Plant numerator' }).fill('3');
+  await expect(reset).toBeHidden();
+});
+
+test('a wrong plant shows its message without moving the plot', async ({ page }) => {
+  await page.goto('./');
+  const top = () => page.locator('.lead').evaluate((e) => e.getBoundingClientRect().top + scrollY);
+  const before = await top();
+  await page.getByRole('textbox', { name: 'Plant denominator' }).fill('(s');
+  await expect(page.getByText('A bracket is not closed.')).toBeVisible();
+  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+});
+
+test('compare: every method is in view at once, on a phone too', async ({ page }) => {
+  await page.goto('./#tab=compare');
+  const table = page.locator('.scores').first();
+  await expect(table).toBeVisible({ timeout: 30000 });
+  expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+});

@@ -31,7 +31,7 @@ export const GUIDES: Record<State['tab'], Guide> = {
     base: HEATER,
     steps: [
       { text: 'Proportional gain alone, at 2. The output stops short of the setpoint, with a final error of 0.2. That follows from 1/(1 + 2 × 2), because the plant has a gain of 2.', set: { kp: 2, ki: 0 }, see: ['0.2'] },
-      { text: 'Add integral gain of 0.2. The error goes away, but the loop overshoots by 30 % and the phase margin falls to 44.2°.', set: { kp: 2, ki: 0.2 }, see: ['30 %', '44.2 °'] },
+      { text: 'Add integral gain of 0.2. The error goes away, but the loop overshoots by 30 % and the phase margin falls to 44.2°.', set: { kp: 2, ki: 0.2 }, see: ['30 %', '44.2°'] },
       { text: 'Lower both to 1.25 and 0.125, as the SIMC rule does. The overshoot drops to 4.1 %, and the loop settles in 12.1 s, sooner than before.', set: { kp: 1.25, ki: 0.125 }, see: ['4.1 %', '12.1 s'] },
     ],
   },
@@ -105,7 +105,7 @@ export const GUIDES: Record<State['tab'], Guide> = {
 export function guide(tab: State['tab'], store: Store, view: View): HTMLElement {
   const g = GUIDES[tab];
   const id = `guide-${tab}`;
-  return h('section', { class: 'guide', 'aria-labelledby': id },
+  return h('section', { class: 'guide', 'aria-labelledby': id, tabindex: -1 },
     h('div', {}, h('h2', { id }, 'How to read this'), ...g.about.map((t) => h('p', {}, t))),
     h('div', {}, h('h2', {}, `Worked example: ${g.example.charAt(0).toLowerCase()}${g.example.slice(1)}`),
       h('ol', {}, ...g.steps.map((s, i) => h('li', {}, h('p', {}, s.text), h('button', {

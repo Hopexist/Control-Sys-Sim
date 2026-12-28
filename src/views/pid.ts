@@ -4,7 +4,7 @@ import { type LoopOptions, type LoopResult, autoDuration, simulateLoop, stepMetr
 import { isSampledStable, longestSampleTime, sampledLoop, sampledMargins, simulateSampled } from '../engine/sampled';
 import { type PID, type TF, actionSign, closedLoopPoles, freqRange, margins, maxRe, pidTF, series } from '../engine/tf';
 import { scoringDisturbance, zieglerNicholsReaction, zieglerNicholsUltimate } from '../engine/tuning';
-import { FILTER_N, type State, type Store } from '../state';
+import { FILTER_N, PRESETS, type State, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { slider, toggle } from '../ui/fields';
@@ -48,6 +48,15 @@ export function pidView(store: Store): View {
       if (r.ok) store.set({ kp: round(r.pid.kp), ki: round(r.pid.ki), kd: round(r.pid.kd), filter: FILTER_N });
     },
   }, 'Use Ziegler–Nichols gains');
+  /** The gains that came with the chosen plant. */
+  const original = (s: State) => PRESETS.find((p) => p.id === s.preset)?.pid ?? null;
+  const reset = h('button', {
+    type: 'button', class: 'quiet',
+    onclick: () => {
+      const p = original(store.state);
+      if (p) store.set({ kp: p[0], ki: p[1], kd: p[2], filter: FILTER_N });
+    },
+  }, 'Reset gains');
   const rule = (g: TF) => {
     const a = zieglerNicholsUltimate(g, 'PID', FILTER_N);
     return a.ok ? a : zieglerNicholsReaction(g, 'PID', FILTER_N);
@@ -55,7 +64,7 @@ export function pidView(store: Store): View {
   const round = (x: number) => Number(x.toPrecision(3));
 
   const controls = h('div', { class: 'controls' },
-    h('h2', {}, 'PID gains'), ...fields.map((f) => f.el), zn, znNote,
+    h('h2', {}, 'PID gains'), ...fields.map((f) => f.el), h('div', { class: 'row' }, zn, reset), znNote,
     h('h2', {}, 'Conditions'), ...options.map((f) => f.el), limits, ts.el, noise.el, h('div', { class: 'noise-more' }, reseed, h('p', { class: 'note-text' }, 'The step figures leave the noise out. Lower the derivative filter N to calm the control signal.')), tend.el);
 
   const yChart = new LineChart('Step response', '', 'tall');
@@ -66,7 +75,7 @@ export function pidView(store: Store): View {
   let measured: Float64Array | null = null;
   let tMax = 1;
   const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }, ...(measured ? [{ name: 'Measured', t: run.t, y: measured }] : []), { name: 'Control u', t: run.t, y: run.u }] : []), () => tMax);
-  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), uChart.el, info, table);
+  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), info, uChart.el, table);
   let lastPlant = '';
   let limitKey = '';
   /** NaN while the search has not run yet. */
@@ -80,6 +89,9 @@ export function pidView(store: Store): View {
     update(s, g) {
       plant = g;
       [...fields, ...options, umax, aw, ts, noise, tend].forEach((f) => f.sync(s));
+      const p = original(s);
+      reset.hidden = !p;
+      reset.disabled = !!p && s.kp === p[0] && s.ki === p[1] && s.kd === p[2] && s.filter === FILTER_N;
       limits.hidden = !s.limit;
       reseed.parentElement!.hidden = s.noise === 0;
       const sig = JSON.stringify(g);

@@ -113,10 +113,15 @@ export class SPlane {
       const a = Math.acos(z);
       return `M${x(-far * Math.cos(a))} ${y(far * Math.sin(a))}L${x0} ${y0}L${x(-far * Math.cos(a))} ${y(-far * Math.sin(a))}`;
     });
-    const rayLabels = zetas.map((z) => {
+    let last = { x: -99, y: -99 };
+    const rayLabels = [...zetas].reverse().flatMap((z) => {
       const a = Math.acos(z);
       const len = Math.min((x0 - 16) / Math.cos(a), (y0 - 14) / Math.sin(a));
-      return svg('text', { class: 'note', x: x0 - len * Math.cos(a), y: y0 - len * Math.sin(a) + 4, 'text-anchor': 'middle' }, `ζ ${z}`);
+      const at = { x: x0 - len * Math.cos(a), y: y0 - len * Math.sin(a) + 4 };
+      // On a wide plot the steep lines meet the top edge close together.
+      if (Math.abs(at.x - last.x) < 38 && Math.abs(at.y - last.y) < 14) return [];
+      last = at;
+      return [svg('text', { class: 'note', ...at, 'text-anchor': 'middle' }, `ζ ${z}`)];
     });
     const cut = 6 * d.extent;
     const branch = (b: Complex[]) => {

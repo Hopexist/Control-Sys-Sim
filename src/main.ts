@@ -61,6 +61,14 @@ const copy = h('button', {
     setTimeout(() => (copy.textContent = 'Copy link'), 2000);
   },
 }, 'Copy link');
+const help = h('button', {
+  type: 'button', class: 'quiet',
+  onclick: () => {
+    const g = guides.get(store.state.tab)!;
+    g.scrollIntoView();
+    g.focus({ preventScroll: true });
+  },
+}, 'Guide');
 const isDark = () => (document.documentElement.dataset.theme ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 const theme = h('button', {
   type: 'button', class: 'quiet',
@@ -73,7 +81,11 @@ const theme = h('button', {
     nameTheme();
   },
 });
-const nameTheme = () => (theme.textContent = isDark() ? 'Light theme' : 'Dark theme');
+const nameTheme = () => {
+  const next = isDark() ? 'Light' : 'Dark';
+  theme.setAttribute('aria-label', `${next} theme`);
+  theme.replaceChildren(next, h('span', { class: 'wide' }, ' theme'));
+};
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', nameTheme);
 nameTheme();
 
@@ -89,11 +101,11 @@ const delay = entry({
   set: (v) => store.set({ delay: v.trim() === '' ? NaN : Number(v), preset: 'custom' }),
 });
 const plantBar = h('div', { class: 'plant-bar' }, preset.el, num.el, den.el, delay.el,
-  h('p', { class: 'note-text' }, 'Write polynomials in s, such as ', h('span', { class: 'math' }, '(s+1)(s+2)'), ', or list coefficients, such as ', h('span', { class: 'math' }, '1 3 2'), '.'));
+  h('p', { class: 'note-text' }, 'Type ', h('span', { class: 'math' }, '(s+1)(s+2)'), ', or its coefficients ', h('span', { class: 'math' }, '1 3 2'), '.'));
 
 const workspace = h('div', { id: 'workspace', role: 'tabpanel', tabindex: -1 });
 document.getElementById('app')!.append(
-  h('header', {}, h('h1', {}, 'Control Systems Simulator'), tablist, h('div', { class: 'actions' }, copy, theme, say)),
+  h('header', {}, h('h1', {}, 'Control Systems Simulator'), tablist, h('div', { class: 'actions' }, help, copy, theme, say)),
   h('main', {}, diagram.el, plantBar, workspace),
 );
 

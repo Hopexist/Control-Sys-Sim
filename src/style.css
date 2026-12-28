@@ -128,8 +128,17 @@ button.quiet { border-color: transparent; font-weight: 400; padding: 7px 10px; }
 .loop.open { padding-bottom: 20px; }
 
 /* Fields */
-.plant-bar { display: grid; grid-template-columns: minmax(200px, 1.2fr) 1fr 1.4fr 130px; gap: 4px 16px; align-items: start; padding: 14px 18px; background: var(--panel); border-radius: 3px; }
-.plant-bar .note-text { grid-column: 2 / -1; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 24px; align-items: center; }
+/* Everything the reader sets is in the right column, and everything it causes is on the left. */
+.plant-bar { display: grid; grid-template-columns: 74px minmax(0, 1fr) 70px; gap: 0 10px; padding: 12px 18px; background: var(--panel); border-radius: 3px; }
+.plant-bar > .field:first-child { grid-column: 1 / -1; padding-bottom: 6px; }
+/* Labels, boxes and the one message share rows, so an error replaces the hint and nothing moves. */
+.plant-bar > .field:not(:first-child) { display: contents; }
+.plant-bar > .field:not(:first-child) label { grid-row: 2; white-space: nowrap; }
+.plant-bar > .field:not(:first-child) .num { grid-row: 3; }
+.plant-bar .error, .plant-bar .note-text { grid-row: 4; grid-column: 1 / -1; padding-top: 4px; }
+.plant-bar:has([aria-invalid]) .note-text { display: none; }
+.loop:has(+ .plant-bar[hidden]), #workspace { grid-column: 1 / -1; }
 .field { min-width: 0; }
 .field label, legend { font-size: 13px; color: var(--ink); padding: 0; }
 input[type='text'], input[type='number'], select, textarea { width: 100%; font: 14px/1.4 var(--ui); color: var(--ink); background: var(--field); border: 1px solid var(--line); border-radius: 3px; padding: 7px 9px; }
@@ -146,6 +155,9 @@ label > .math + .hint { margin-left: 10px; }
 .note-text { color: var(--muted); font-size: 13px; max-width: 70ch; }
 
 .controls { background: var(--panel); border-radius: 3px; padding: 18px; display: grid; gap: 14px; align-content: start; }
+/* The sliders stay beside whichever plot is in view. */
+@media (min-width: 761px) { .controls { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; } }
+.row { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
 .controls h2:not(:first-child) { margin-top: 12px; }
 .controls > div:not(.field) { display: grid; gap: 14px; }
 .controls > button { justify-self: start; }
@@ -185,7 +197,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .matrices .error { grid-column: 2; }
 
 /* Workspace */
-#workspace { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; margin-top: 24px; align-items: start; }
+#workspace { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 24px; align-items: start; }
 #workspace:focus { outline: none; }
 .plots, .stack { display: grid; gap: 24px; min-width: 0; }
 /* Two rules, so this outranks .paper path. */
@@ -203,10 +215,10 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .legend li { display: flex; align-items: center; }
 .paper { position: relative; background: var(--paper); border: 1px solid var(--line); border-radius: 2px; }
 .paper > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.tall { height: 360px; }
+.tall { height: clamp(250px, 100vh - 400px, 440px); } /* leaves room for the verdict on a laptop */
 .medium { height: 260px; }
 .short { height: 190px; }
-.splane { height: 440px; }
+.splane { height: clamp(290px, 100vh - 400px, 520px); }
 .pair .splane { height: 330px; }
 .paper path { fill: none; }
 .rule { stroke: var(--rule); stroke-width: 1; }
@@ -241,18 +253,19 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .tip b { margin-left: auto; padding-left: 18px; }
 .tip-t { opacity: 0.8; }
 
-.verdict { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; padding: 12px 0 0; max-width: 85ch; }
+.verdict { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; line-height: 1.4; padding: 12px 0 0; max-width: 85ch; text-wrap: pretty; }
 .mark-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; color: var(--bench); font: 700 13px/1 var(--ui); background: var(--tone); }
 .good { --tone: var(--good); }
 .warn { --tone: var(--warn); }
 .bad { --tone: var(--bad); }
-.status { min-height: 60px; }
+.status { min-height: 38px; }
 [aria-busy='true'] .chart, [aria-busy='true'] .scores { opacity: 0.45; }
 .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 .readout > div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .readout dt { color: var(--muted); flex: none; }
 .readout dd { text-align: right; overflow-wrap: anywhere; }
 
+.guide:focus { outline: none; }
 .guide { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 48px; border-top: 1px solid var(--line); padding-top: 24px; }
 .guide > div { display: grid; gap: 10px; align-content: start; }
 .guide p { max-width: 70ch; }
@@ -274,10 +287,18 @@ thead th { white-space: nowrap; }
 .scores button { white-space: nowrap; }
 .data summary { cursor: pointer; padding: 6px 0; width: max-content; }
 
+@media (max-width: 1180px) {
+  main { display: block; }
+  main > * + * { margin-top: 20px; }
+  header { column-gap: 14px; }
+  [role='tab'] { padding: 8px 10px; }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .plant-bar { grid-template-columns: minmax(0, 1.2fr) 90px minmax(0, 1.4fr) 84px; }
+  .plant-bar > .field:first-child { grid-column: 1; grid-row: 2 / 4; padding: 0; }
+}
 @media (max-width: 1000px) {
   #workspace { grid-template-columns: minmax(0, 1fr) 290px; }
-  .plant-bar { grid-template-columns: 1fr 1fr; }
-  .plant-bar .note-text { grid-column: 1 / -1; }
   .pair { grid-template-columns: minmax(0, 1fr); }
   .pair .readouts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -285,11 +306,19 @@ thead th { white-space: nowrap; }
   /* Keeps a focused field clear of the pinned plot. */
   html { scroll-padding-top: 330px; }
   #app { padding: 0 14px 40px; }
-  header { gap: 6px 12px; padding: 12px 0; }
-  h1 { flex: 1 1 100%; }
+  header { gap: 4px 0; padding: 8px 0 12px; }
+  h1 { font-size: 15px; }
+  main > * + * { margin-top: 0; }
+  .plant-bar { margin-bottom: 14px; }
   [role='tablist'] { order: 3; flex: 1 1 100%; flex-wrap: wrap; }
-  [role='tab'] { flex: 1 0 30%; padding: 9px 7px; font-size: 13px; }
-  .actions { margin-left: -10px; }
+  [role='tab'] { flex: 1 0 30%; padding: 11px 7px; font-size: 13px; }
+  .actions { gap: 0; margin-right: -6px; }
+  .actions button { font-size: 13px; padding: 11px 5px; }
+  .controls button:not(.quiet), .guide button, .segmented span { min-height: 44px; }
+  .segmented span { display: grid; place-items: center; }
+  .toggle { padding: 5px 0; }
+  input[type='range'] { height: 36px; }
+  .zoom button { width: 40px; height: 40px; }
   .loop { padding-top: 6px; }
   .signal { font-size: 20px; padding: 0 4px; }
   .wire, .wire.stub { min-width: 11px; }
@@ -314,12 +343,17 @@ thead th { white-space: nowrap; }
   .guide { order: 4; grid-template-columns: minmax(0, 1fr); }
   .wide { display: none; }
   .lead .tall, .lead .splane { height: 230px; }
-  .status { min-height: 0; }
   .lead .verdict { font-size: 13px; padding-top: 8px; }
   .readouts, .pair .readouts, .multiples { grid-template-columns: 1fr; }
   input[type='text'], input[type='number'], select, textarea { font-size: 16px; }
-  .scores { min-width: 620px; }
-  .scores th:first-child { position: sticky; left: 0; background: var(--bench); }
+  /* All methods stay in view, because a comparison needs them side by side. */
+  .scores { font-size: 13px; }
+  .scores th, .scores td { padding: 7px 0 7px 6px; }
+  .scores thead th, .scores tbody th { white-space: normal; }
+  .scores tr > :first-child { padding-left: 0; }
+  .scores thead th { font-size: 12px; vertical-align: bottom; }
+  .scores thead .key { display: block; margin: 0 0 3px auto; }
+  .scores button { white-space: normal; padding: 6px; min-height: 44px; font-size: 13px; }
 }
 @media (max-height: 560px) { .plots > .lead { position: static !important; } }
 @media (prefers-reduced-motion: no-preference) {
