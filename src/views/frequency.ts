@@ -7,7 +7,7 @@ import { fmt, h, withUnit } from '../ui/dom';
 import { segmented } from '../ui/fields';
 import { gainSliders } from '../ui/gains';
 import { NyquistPlot } from '../ui/nyquist';
-import { type Tone, phaseMarginText, readout, setVerdict } from '../ui/readout';
+import { type Tone, figures, phaseMarginText, readout, setVerdict } from '../ui/readout';
 import { pidOf } from './pid';
 import { type View } from './view';
 
@@ -29,7 +29,7 @@ export function frequencyView(store: Store): View {
   let range: [number, number] = [0.1, 10];
   const table = dataTable(() => (b ? [{ name: 'Gain (dB)', t: b.w, y: b.db }, { name: 'Phase (°)', t: b.w, y: b.phase }] : []), () => range[1], () => range[0]);
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, mag.el, status), pha.el,
-    h('div', { class: 'pair' }, nyq.el, info), table);
+    h('div', { class: 'pair' }, nyq.el, figures(info)), table);
 
   return {
     controls,
@@ -92,18 +92,18 @@ export function frequencyView(store: Store): View {
       const dm = delayMargin(loop);
       info.replaceChildren(
         h('section', {}, h('h3', {}, 'Margins'), readout([
-          ['Gain can rise by', show(up === Infinity ? 'No limit' : `× ${fmt(up)}, ${fmt(20 * Math.log10(up))} dB`)],
-          ...(down > 0 ? [['Gain can fall to', show(`× ${fmt(down)}, ${fmt(20 * Math.log10(down))} dB`)] as [string, string]] : []),
+          ['Gain can rise by', show(up === Infinity ? 'No limit' : `× ${fmt(up)}, ${fmt(20 * Math.log10(up))} dB`), 'How far the loop gain can rise before the loop turns unstable'],
+          ...(down > 0 ? [['Gain can fall to', show(`× ${fmt(down)}, ${fmt(20 * Math.log10(down))} dB`), 'How far the loop gain can fall before the loop turns unstable'] as [string, string, string]] : []),
           ['Phase margin', show(phaseMarginText(m.phaseMargin)), 'Smallest phase shift that makes the loop unstable'],
           ['Delay margin', show(dm === Infinity ? 'No limit' : withUnit(dm, 's')), 'Extra dead time the loop can take'],
           ['Sensitivity peak', show(fmt(m.ms)), 'Below 2 is robust'],
-          ['Gain is 1 at', withUnit(m.wGain, 'rad/s')],
+          ['Gain is 1 at', withUnit(m.wGain, 'rad/s'), 'The phase margin is read at this frequency'],
           ['Closed-loop bandwidth', show(withUnit(bandwidth(loop), 'rad/s')), 'Highest frequency the closed loop follows to within 3 dB'],
         ])),
         h('section', {}, h('h3', {}, 'Nyquist count'), count ? readout([
-          ['Unstable open-loop poles', String(count.open)],
-          ['Counterclockwise turns around −1', fmt(count.turns)],
-          ['Unstable closed-loop poles', String(count.closed)],
+          ['Unstable open-loop poles', String(count.open), 'Counted from the denominator, before the loop is closed'],
+          ['Counterclockwise turns around −1', fmt(count.turns), 'Net turns of the Nyquist curve and its mirror image'],
+          ['Unstable closed-loop poles', String(count.closed), 'Open-loop poles minus turns. The loop is stable at 0'],
         ]) : h('p', { class: 'note-text' }, 'Not available: the open loop has undamped poles, or the curve passes through −1.')),
       );
       table.dispatchEvent(new Event('refresh'));

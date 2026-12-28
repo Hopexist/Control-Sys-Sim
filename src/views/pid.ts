@@ -9,7 +9,8 @@ import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h, withUnit } from '../ui/dom';
 import { slider, toggle } from '../ui/fields';
 import { gainSliders } from '../ui/gains';
-import { DIVERGE_CLIP, phaseMarginText, readout, setVerdict, stepRows } from '../ui/readout';
+import { Before } from '../ui/before';
+import { DIVERGE_CLIP, figures, phaseMarginText, readout, setVerdict, stepRows } from '../ui/readout';
 import { type View } from './view';
 
 export const pidOf = (s: State): PID => ({ kp: s.kp, ki: s.ki, kd: s.kd, n: s.filter });
@@ -75,7 +76,11 @@ export function pidView(store: Store): View {
   let measured: Float64Array | null = null;
   let tMax = 1;
   const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }, ...(measured ? [{ name: 'Measured', t: run.t, y: measured }] : []), { name: 'Control u', t: run.t, y: run.u }] : []), () => tMax);
-  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), info, uChart.el, table);
+  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), figures(info), uChart.el, table);
+  const before = new Before<{ setup: LoopOptions; ts: number }>();
+  /** The design from before the change, on the test that the plot shows now. */
+  let oldRun: { of: LoopOptions; test: string; run: LoopResult } | null = null;
+  const simulateWith = (o: LoopOptions, ts: number) => (ts > 0 ? simulateSampled(o, ts) : simulateLoop(o));
   let lastPlant = '';
   let limitKey = '';
   /** NaN while the search has not run yet. */
@@ -125,7 +130,7 @@ export function pidView(store: Store): View {
           }, 150);
         }
       }
-      const simulate = (o: LoopOptions) => (sampling ? simulateSampled(o, s.ts) : simulateLoop(o));
+      const simulate = (o: LoopOptions) => simulateWith(o, s.ts);
       const T = s.tend > 0 ? s.tend : autoDuration(g, pid, s.dom);
       const withLoad = s.load && stable;
       tMax = withLoad ? 2 * T : T;
@@ -158,8 +163,17 @@ export function pidView(store: Store): View {
         : describe(mg.ms, m.settlingTime, m.overshoot);
       setVerdict(status, d.tone, d.text);
 
+      const prior = before.next(sig, JSON.stringify([pid, s.ts, s.dom, s.limit, s.umax, s.aw]), stable && !clean.diverged ? { setup, ts: s.ts } : null);
+      const test = JSON.stringify([tMax, withLoad]);
+      if (prior && (oldRun?.of !== prior.setup || oldRun.test !== test)) {
+        const { duration, disturbance, disturbanceAt } = setup;
+        oldRun = { of: prior.setup, test, run: simulateWith({ ...prior.setup, duration, disturbance, disturbanceAt }, prior.ts) };
+      }
+      const old = prior && !oldRun!.run.diverged ? oldRun!.run : null;
+      const ghost = (y: 'y' | 'u') => (old ? [{ id: 'old', label: 'Before the change', pen: '--muted', t: old.t, y: old[y], dash: '3 5', ghost: true }] : []);
       yChart.update({
         series: [
+          ...ghost('y'),
           ...(measured ? [{ id: 'm', label: 'Measured', pen: '--muted', t: run.t, y: measured, thin: true }] : []),
           { id: 'y', label: 'Output', pen: '--pen-mine', t: run.t, y: run.y },
         ], tMax,
@@ -168,10 +182,10 @@ export function pidView(store: Store): View {
       });
       const u0 = Math.max(1, Math.abs(clean.u[0]));
       uChart.update({
-        series: n ? [
+        series: [...ghost('u'), ...(n ? [
           { id: 'n', label: 'With noise', pen: '--muted', t: run.t, y: run.u, thin: true },
           { id: 'u', label: 'Without noise', pen: '--pen-mine', t: clean.t, y: clean.u },
-        ] : [{ id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }], tMax,
+        ] : [{ id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }])], tMax,
         refs: s.limit ? [{ y: s.umax, label: `Limit ${fmt(s.umax)}` }, { y: -s.umax, label: `Limit −${fmt(s.umax)}` }] : [],
         events: withLoad ? [{ t: T, label: '' }] : [], clip: stable && !run.diverged ? undefined : [-5 * u0, 5 * u0],
         summary: `Control signal, starting at ${fmt(run.u[0])}.`,

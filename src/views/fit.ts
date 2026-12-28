@@ -6,7 +6,7 @@ import { FILTER_N, type Store } from '../state';
 import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h } from '../ui/dom';
 import { type Field, entry } from '../ui/fields';
-import { readout, setVerdict } from '../ui/readout';
+import { figures, readout, setVerdict } from '../ui/readout';
 import { type View } from './view';
 
 /** A heater whose power goes from 0 to 10 % at 5 s, recorded with sensor noise. */
@@ -80,7 +80,7 @@ export function fitView(store: Store): View {
   let last = '';
   const table = dataTable(() => (fit && step ? [{ name: 'Recording', t: step.t, y: step.y }, { name: 'Model', t: step.t, y: fit.yModel }] : []),
     () => step!.t[step!.t.length - 1], undefined, () => step!.t[0]);
-  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, chart.el, status), miss.el, info, table);
+  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, chart.el, status), miss.el, figures(info), table);
   const number = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace('−', '-').replace(/^([^.,]*),([^.,]*)$/, '$1.$2')));
 
   return {

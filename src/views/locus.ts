@@ -8,7 +8,7 @@ import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h } from '../ui/dom';
 import { segmented, slider } from '../ui/fields';
 import { v } from '../ui/math';
-import { DIVERGE_CLIP, readout, setVerdict, stepRows } from '../ui/readout';
+import { DIVERGE_CLIP, figures, readout, setVerdict, stepRows } from '../ui/readout';
 import { SPlane } from '../ui/splane';
 import { pidOf } from './pid';
 import { type View } from './view';
@@ -42,7 +42,7 @@ export function locusView(store: Store): View {
   let run: LoopResult | null = null;
   let tMax = 1;
   const table = dataTable(() => (run ? [{ name: 'Output y', t: run.t, y: run.y }] : []), () => tMax);
-  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, plane.el, status), chart.el, info, table);
+  const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, plane.el, status), chart.el, figures(info), table);
 
   return {
     controls,

@@ -304,7 +304,7 @@ test('pid: margins of a stable loop never read as infinite or negative', async (
 test('the plot and the verdict fit on a laptop screen in every tool', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone stacks everything');
   await page.setViewportSize({ width: 1366, height: 700 });
-  for (const tab of ['pid', 'ss', 'locus', 'freq', 'compare']) {
+  for (const tab of ['pid', 'ss', 'locus', 'freq', 'compare', 'fit']) {
     await page.goto('about:blank');
     await page.goto(`./#tab=${tab}`);
     await expect(page.locator('[aria-busy=true]')).toHaveCount(0, { timeout: 30000 });
@@ -348,4 +348,47 @@ test('compare: every method is in view at once, on a phone too', async ({ page }
   const table = page.locator('.scores').first();
   await expect(table).toBeVisible({ timeout: 30000 });
   expect(await table.evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test('pid: the response from before a change stays as a faint line', async ({ page }) => {
+  await page.goto('./');
+  const chart = page.locator('.lead');
+  await expect(chart.locator('.trace')).toHaveCount(1);
+  await expect(chart.locator('.ghost')).toHaveCount(0);
+  const first = await chart.locator('.trace').getAttribute('d');
+  // The test itself is not part of the design, so a new plot length adds no line.
+  await page.getByRole('spinbutton', { name: 'Plot length' }).fill('20');
+  await expect.poll(() => chart.locator('.trace').getAttribute('d')).not.toBe(first);
+  await expect(chart.locator('.ghost')).toHaveCount(0);
+  await page.waitForTimeout(900);
+  const before = (await chart.locator('.trace').getAttribute('d'))!;
+  await page.getByRole('spinbutton', { name: 'Integral gain' }).fill('0.99');
+  await expect(page.locator('.legend').first()).toContainText('Before the change');
+  // A tiny change keeps the scale, so the old curve is drawn where it was.
+  await expect.poll(async () => (await chart.locator('.ghost').getAttribute('d'))!.slice(0, 200)).toBe(before.slice(0, 200));
+  await page.getByLabel('Plant', { exact: true }).selectOption('motor');
+  await expect(chart.locator('.ghost')).toHaveCount(0);
+});
+
+test('figures explain themselves on request, in every tool', async ({ page }) => {
+  await page.goto('./');
+  const meaning = page.getByText('Below 2 is robust');
+  await expect(meaning).toBeHidden();
+  await page.getByRole('button', { name: 'Explain these figures' }).click();
+  await expect(meaning).toBeVisible();
+  await page.getByRole('tab', { name: 'Frequency' }).click();
+  await expect(page.getByText('Extra dead time the loop can take')).toBeVisible();
+  const button = page.getByRole('button', { name: 'Explain these figures' });
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(page.getByText('Extra dead time the loop can take')).toBeHidden();
+});
+
+test('the block diagram never runs into its output', async ({ page }) => {
+  for (const hash of ['kp=4.82&ki=2.65&kd=2.18', 'kp=4.82&ki=2.65&kd=2.18&limit=true&ts=0.05', 'tab=compare', 'tab=ss', 'tab=ss&est=true', 'tab=locus&shape=lead', 'preset=reactor&num=10&den=(s-1)(s%2B5)(s%2B20)&kp=35.5&ki=15.5&kd=10.5']) {
+    await page.goto('about:blank');
+    await page.goto(`./#${hash}`);
+    const gap = await page.locator('.loop').evaluate((e) => e.lastElementChild!.getBoundingClientRect().left - e.querySelector('.tap')!.getBoundingClientRect().right);
+    expect(gap, hash).toBeGreaterThan(5);
+  }
 });

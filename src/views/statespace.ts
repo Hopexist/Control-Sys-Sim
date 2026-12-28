@@ -6,11 +6,12 @@ import {
 } from '../engine/statespace';
 import { type TF, isStable, maxRe, rational } from '../engine/tf';
 import { type State, type Store } from '../state';
+import { Before } from '../ui/before';
 import { LineChart, dataTable } from '../ui/chart';
 import { fmt, h } from '../ui/dom';
 import { entry, segmented, select, slider, toggle } from '../ui/fields';
 import { v } from '../ui/math';
-import { readout, setVerdict, stepRows } from '../ui/readout';
+import { figures, readout, setVerdict, stepRows } from '../ui/readout';
 import { SPlane } from '../ui/splane';
 import { listPoints } from './locus';
 import { type View } from './view';
@@ -62,7 +63,8 @@ export function stateSpaceView(store: Store): View {
   const table = dataTable(() => (run ? [
     { name: 'Output y', t: run.t, y: run.y }, ...(run.yHat ? [{ name: 'Estimated y', t: run.t, y: run.yHat }] : []), { name: 'Control u', t: run.t, y: run.u },
   ] : []), () => tMax);
-  const results = h('div', { class: 'stack' }, uChart.el, h('div', { class: 'pair' }, plane.el, info), table);
+  const before = new Before<(duration: number) => FeedbackRun>();
+  const results = h('div', { class: 'stack' }, uChart.el, h('div', { class: 'pair' }, plane.el, figures(info)), table);
   const plots = h('div', { class: 'plots' }, h('div', { class: 'lead' }, yChart.el, status), results);
 
   /** A dead time too short to matter would only add extremely fast states, which ruin the arithmetic. */
@@ -159,15 +161,18 @@ export function stateSpaceView(store: Store): View {
       setVerdict(status, Number.isFinite(m.settlingTime) && m.overshoot <= 50 ? 'good' : 'warn', Number.isFinite(m.settlingTime)
         ? `Settles in ${fmt(m.settlingTime)} s with ${fmt(m.overshoot, 2)} % overshoot, and a peak control signal of ${fmt(peak(run.u))}.`
         : 'Stable, but it does not settle within 2 % in the time shown.');
+      const old = before.next(JSON.stringify(sys), JSON.stringify([K, L]), (d) => simulateFeedback(sys, K, N, d, L, guess))?.(T);
+      const ghost = (y: 'y' | 'u') => (old ? [{ id: 'old', label: 'Before the change', pen: '--muted', t: old.t, y: old[y], dash: '3 5', ghost: true }] : []);
       yChart.update({
         series: [
+          ...ghost('y'),
           { id: 'y', label: 'Output', pen: '--pen-mine', t: run.t, y: run.y },
           ...(run.yHat ? [{ id: 'yh', label: 'Estimated output', pen: '--pen-alt', t: run.t, y: run.yHat, dash: '6 4' }] : []),
         ],
         tMax: T, refs: [{ y: 1, label: 'Setpoint 1' }], summary: `Step response under state feedback. ${status.textContent}`,
       });
       uChart.update({
-        series: [{ id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }], tMax: T,
+        series: [...ghost('u'), { id: 'u', label: 'Control', pen: '--pen-mine', t: run.t, y: run.u }], tMax: T,
         summary: `Control signal with a peak of ${fmt(peak(run.u))}.`,
       });
       const open = eig(sys.A);
@@ -180,11 +185,11 @@ export function stateSpaceView(store: Store): View {
       info.replaceChildren(
         h('section', {}, h('h3', {}, 'Step'), readout(stepRows(m))),
         h('section', {}, h('h3', {}, 'Design'), readout([
-          ['Gain K', row(K[0])],
-          ['Reference gain N', fmt(N)],
-          ...(L ? [['Estimator gain L', row(L.map((x) => x[0]))] as [string, string]] : []),
-          ['Controllable', rc === n ? 'Yes' : `${rc} of ${n} states`],
-          ['Observable', ro === n ? 'Yes' : `${ro} of ${n} states`],
+          ['Gain K', row(K[0]), 'Weight of each state in the control signal'],
+          ['Reference gain N', fmt(N), 'Scales the setpoint so that the final error is zero'],
+          ...(L ? [['Estimator gain L', row(L.map((x) => x[0])), 'How strongly the measured output corrects each estimated state'] as [string, string, string]] : []),
+          ['Controllable', rc === n ? 'Yes' : `${rc} of ${n} states`, 'Whether the input can move every state'],
+          ['Observable', ro === n ? 'Yes' : `${ro} of ${n} states`, 'Whether the output reveals every state'],
         ])),
       );
       table.dispatchEvent(new Event('refresh'));

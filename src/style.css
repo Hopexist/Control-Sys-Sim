@@ -102,14 +102,14 @@ button.quiet { border-color: transparent; font-weight: 400; padding: 7px 10px; }
 .wire { position: relative; flex: 1 1 20px; min-width: 14px; height: 2px; background: var(--wire); }
 .wire.stub { flex: 0 1 64px; }
 .wire svg { position: absolute; right: -1px; top: -4px; width: 8px; height: 10px; fill: var(--wire); }
-.ring { position: relative; flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
+.ring { position: relative; flex: 1 1 auto; display: flex; align-items: center; min-width: min-content; }
 .sum { position: relative; z-index: 1; flex: none; width: 36px; height: 36px; border: 2px solid var(--wire); border-radius: 50%; background: var(--field); font-size: 16px; line-height: 1; }
 /* Signs sit outside the circle, beside the wire each one belongs to. */
 .sum .plus { position: absolute; right: calc(100% + 5px); bottom: calc(50% + 6px); }
 .sum .minus { position: absolute; left: calc(50% + 7px); top: calc(100% + 5px); }
 .block { position: relative; z-index: 1; flex: none; min-height: 76px; padding: 8px 20px 10px; background: var(--field); border: 2px solid var(--wire); border-radius: 2px; display: grid; align-content: space-between; justify-items: center; }
 .block-name { font-size: 12px; color: var(--muted); }
-.block-body { font-size: 21px; line-height: 1.25; text-align: center; }
+.block-body { white-space: nowrap; font-size: 21px; line-height: 1.25; text-align: center; }
 .tap { flex: 0 1 48px; }
 .tap::after { content: ''; position: absolute; right: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--wire); }
 .return { position: absolute; left: 17px; right: -1px; top: 50%; bottom: -34px; border: 2px solid var(--wire); border-top: 0; display: grid; place-items: end center; }
@@ -226,6 +226,7 @@ fieldset { border: 0; margin: 0; padding: 0; }
 .axis { stroke: var(--line); stroke-width: 1.25; }
 .ref { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .trace { stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+.ghost { stroke-width: 1.75; stroke-linecap: round; }
 .trace.dots { stroke-width: 5; }
 .key path.dots { stroke-width: 5; stroke-linecap: round; }
 .trace.thin { stroke-width: 1; opacity: 0.8; }
@@ -262,7 +263,15 @@ fieldset { border: 0; margin: 0; padding: 0; }
 [aria-busy='true'] .chart, [aria-busy='true'] .scores { opacity: 0.45; }
 .readouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 .readout > div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-.readout dt { color: var(--muted); flex: none; }
+.readout dt { color: var(--muted); }
+.readout dd { flex: 0 1 auto; min-width: 25%; }
+/* Meanings appear under the names, for readers without a mouse to hover with. */
+.readout .meaning { display: none; font-size: 13px; line-height: 1.35; max-width: 44ch; }
+.explain .readout .meaning { display: block; }
+.figures { display: grid; gap: 8px; justify-items: start; }
+.figures > .readouts { width: 100%; }
+.figures > button { margin-left: -10px; }
+.stale .figures > button { visibility: hidden; }
 .readout dd { text-align: right; overflow-wrap: anywhere; }
 
 .guide:focus { outline: none; }

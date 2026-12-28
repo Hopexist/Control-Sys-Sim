@@ -17,7 +17,23 @@ export function setVerdict(slot: HTMLElement, tone: Tone, text: string) {
 }
 
 export function readout(rows: [string, string, string?][]): HTMLElement {
-  return h('dl', { class: 'readout' }, ...rows.map(([k, v, title]) => h('div', { title }, h('dt', {}, k), h('dd', {}, v))));
+  return h('dl', { class: 'readout' }, ...rows.map(([k, v, title]) => h('div', { title }, h('dt', {}, k, title ? h('span', { class: 'meaning' }, title) : null), h('dd', {}, v))));
+}
+
+/** A button under the figures that shows or hides what each of them means, in every tool. */
+export function figures(info: HTMLElement): HTMLElement {
+  const root = document.documentElement;
+  const button = h('button', {
+    type: 'button', class: 'quiet', 'aria-pressed': 'false',
+    onclick: () => {
+      root.classList.toggle('explain');
+      document.dispatchEvent(new Event('explain'));
+    },
+  }, 'Explain these figures');
+  const sync = () => button.setAttribute('aria-pressed', String(root.classList.contains('explain')));
+  document.addEventListener('explain', sync);
+  sync();
+  return h('div', { class: 'figures' }, info, button);
 }
 
 export const stepRows = (m: StepMetrics): [string, string, string?][] => [
