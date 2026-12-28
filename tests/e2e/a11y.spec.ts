@@ -49,6 +49,8 @@ test('everything works from the keyboard', async ({ page, isMobile }) => {
   await expect.poll(() => tag.getAttribute('cx')).not.toBe(before);
 
   await page.goto('/#tab=pid');
+  // Only the hash changes, so wait for the switch, or Tab lands in the old tool.
+  await expect(page.getByRole('tab', { name: 'PID' })).toHaveAttribute('aria-selected', 'true');
   await reach(/^Output|step response/i);
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.tip').first()).toBeVisible();
